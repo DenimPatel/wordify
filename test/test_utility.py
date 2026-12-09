@@ -1,8 +1,12 @@
 """
 test module for basic utility functions
 """
+import inspect
+from pathlib import Path
+
 import pytest
 
+import utils.utils as utils_module
 from algorithm.wordifier import Wordifier
 from utils.utils import remove_non_alpha_numeric, \
     string_to_number, \
@@ -154,3 +158,30 @@ class TestNumberToCharacterMapping:
             "BA", "BB", "BC",
             "CA", "CB", "CC",
         ]
+
+    @staticmethod
+    def test_digit_map_is_single_module_level_constant():
+        """
+        #116 criterion 2 (source-test pattern): the digit->characters
+        map is one module-level constant, not rebuilt per call.
+        """
+        constant = utils_module._NUMBER_TO_CHARACTERS
+        assert {k: list(v) for k, v in constant.items()} == {
+            "2": ["A", "B", "C"], "3": ["D", "E", "F"],
+            "4": ["G", "H", "I"], "5": ["J", "K", "L"],
+            "6": ["M", "N", "O"], "7": ["P", "Q", "R", "S"],
+            "8": ["T", "U", "V"], "9": ["W", "X", "Y", "Z"],
+        }
+        source = Path(utils_module.__file__).read_text(encoding="utf-8")
+        assert "_NUMBER_TO_CHARACTERS = {" in source
+        func_source = inspect.getsource(find_number_to_character_mapping)
+        assert 'mapping["2"]' not in func_source
+
+    @staticmethod
+    def test_out_of_range_digits_return_none():
+        """
+        #116 criterion 2: digits/letters outside 2-9 return None.
+        """
+        assert find_number_to_character_mapping("0") is None
+        assert find_number_to_character_mapping("1") is None
+        assert find_number_to_character_mapping("x") is None

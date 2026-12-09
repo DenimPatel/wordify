@@ -3,6 +3,7 @@
 utility function to perform string manipulation/conversion/modification
 """
 import re
+from functools import lru_cache
 from importlib.resources import files as _resource_files
 from pathlib import Path
 
@@ -24,6 +25,21 @@ def bundled_data_path(filename):
 
 _MAPPING_FILE = bundled_data_path("char_number_correspodence.txt")
 
+# Single module-level digit->characters constant (#116), mirroring
+# NUMBER_TO_CHARACTERS in assets/js/wordifier.js. Tuple values keep
+# the shared constant itself immutable; lookups return list copies
+# so callers can never corrupt it by mutating a result (#124).
+_NUMBER_TO_CHARACTERS = {
+    "2": ("A", "B", "C"),
+    "3": ("D", "E", "F"),
+    "4": ("G", "H", "I"),
+    "5": ("J", "K", "L"),
+    "6": ("M", "N", "O"),
+    "7": ("P", "Q", "R", "S"),
+    "8": ("T", "U", "V"),
+    "9": ("W", "X", "Y", "Z"),
+}
+
 def ensure_str_type(value, name):
     """
     Raise TypeError naming the expected str type unless value is str.
@@ -33,12 +49,17 @@ def ensure_str_type(value, name):
         raise TypeError(f"{name} must be str, got {type(value).__name__}.")
     return value
 
-def read_string_to_number_mapping():
+@lru_cache(maxsize=None)
+def _load_string_to_number_mapping(mapping_path):
     """
-    return map which maps characters to numbers
+    Read and parse the character->number mapping file, cached per
+    path (#116): the shipped mapping is a constant, so the file is
+    read at most once per process (per _MAPPING_FILE value, which
+    tests may point at a fixture file). The cached dict is internal
+    only; public entry points never hand it out mutably (#124).
     """
     mapping = {}
-    with open(_MAPPING_FILE, encoding='utf-8') as file:
+    with open(mapping_path, encoding='utf-8') as file:
         for line in file:
             parts = line.split()
             if not parts:
@@ -46,6 +67,13 @@ def read_string_to_number_mapping():
             (key, val) = parts
             mapping[str(key)] = str(val)
     return mapping
+
+def read_string_to_number_mapping():
+    """
+    return map which maps characters to numbers (a copy of the
+    cached mapping, so callers cannot corrupt it: #124/#116)
+    """
+    return dict(_load_string_to_number_mapping(str(_MAPPING_FILE)))
 
 def remove_non_alpha_numeric(input_string):
     """
@@ -59,7 +87,7 @@ def string_to_number(text):
     return string by replacing characters with corresponding number
     """
     ensure_str_type(text, "text")
-    mapping = read_string_to_number_mapping()
+    mapping = _load_string_to_number_mapping(str(_MAPPING_FILE))
     ans = ""
     for char in text:
         if char.isalpha() and not char.isascii():
@@ -83,18 +111,9 @@ def find_number_to_character_mapping(number):
     Input should be valid query i.e. input can't be 0 or 1
     TO DO: Should shift to txt file??
     """
-    mapping = {}
-    mapping["2"] = ["A", "B", "C"]
-    mapping["3"] = ["D", "E", "F"]
-    mapping["4"] = ["G", "H", "I"]
-    mapping["5"] = ["J", "K", "L"]
-    mapping["6"] = ["M", "N", "O"]
-    mapping["7"] = ["P", "Q", "R", "S"]
-    mapping["8"] = ["T", "U", "V"]
-    mapping["9"] = ["W", "X", "Y", "Z"]
     try:
-        # Return a copy (#124): callers must not corrupt shared/future
-        # module-level keypad constants by mutating the result.
-        return list(mapping[number])
+        # Return a copy (#124): callers must not corrupt the shared
+        # module-level keypad constant by mutating the result.
+        return list(_NUMBER_TO_CHARACTERS[number])
     except KeyError:
         return None
