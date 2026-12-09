@@ -26,6 +26,13 @@ class Wordifier:
         self.dictionary = Dictionary()
     
     def _is_valid_query(self, number_query):
+        # ASCII digits only: str.isdigit() would accept unicode digits
+        # (e.g. '٩', '²', '９'), and letters/'_' survive cleaning too.
+        # Checked first, mirroring wordifier.js _isValidQuery (#113).
+        if any(not ("0" <= char <= "9") for char in number_query):
+            raise ValueError(
+                "Number must contain digits only; letters and other "
+                "non-digit characters are not allowed.")
         if len(number_query) < 3:
             raise ValueError(
                 "Number must clean to at least 3 characters to wordify.")
@@ -120,10 +127,18 @@ class Wordifier:
             raise ValueError("Cannot find combinations for an empty number.")
         all_combinations = []
         ans = find_number_to_character_mapping(query_number[0])
+        if ans is None:
+            raise ValueError(
+                "Number must contain digits only; letters and other "
+                "non-digit characters are not allowed.")
         curr_ans = []
         for iterator in range(1, len(query_number)):
             num = query_number[iterator]
             chars = find_number_to_character_mapping(num)
+            if chars is None:
+                raise ValueError(
+                    "Number must contain digits only; letters and other "
+                    "non-digit characters are not allowed.")
             for each_ans in ans:
                 for char in chars:
                     curr_ans.append(each_ans + str(char))
