@@ -205,20 +205,71 @@ const wordsError = document.getElementById('wordsError');
 
 wordsForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  clearError(wordsError);
-  await dictionaryReady;
-  if (!wordifier) {
-    showError(wordsError, DICTIONARY_LOAD_ERROR);
-    return;
-  }
-  const value = wordsInput.value.trim();
-  if (!value) {
+  try {
+    clearError(wordsError);
+    // Demo-level validation (#76) runs before the dictionary wait:
+    // words->number is a static conversion needing no Trie, and
+    // invalid input must fail fast with a visible error (mirrors the
+    // number panel's #101 fast reject) instead of rendering confident
+    // nonsense such as '123' -> 'Phone number 123'. Coerce the raw
+    // value defensively so an odd value can never throw out of the
+    // handler on .trim() (#76 criterion 2, exception safety).
+    const rawValue = wordsInput.value;
+    const value = (typeof rawValue === 'string' ? rawValue : String(rawValue ?? '')).trim();
+    if (!value) {
+      wordsResult.innerHTML = '';
+      showError(wordsError, 'Please enter a word or number.');
+      return;
+    }
+    // Characters outside letters/digits/space/'()'-'/'.' are rejected
+    // here. Non-ASCII letters (café, É, naïve) are treated as letters
+    // by this check and fall through to wordsToNumber below, whose
+    // #69 Unsupported-character error is shown unchanged — the demo
+    // does not duplicate that library rejection.
+    if (/[^\p{L}0-9\s().-]+/u.test(value)) {
+      wordsResult.innerHTML = '';
+      showError(wordsError, "Please enter a word using only letters, digits, spaces and ()-. punctuation, with at least one letter.");
+      return;
+    }
+    // No ASCII letter: digits/symbols-only input ('123', '---',
+    // '(123)') has nothing to convert. Inputs whose only letters are
+    // non-ASCII skip this and let the library reject them (#69).
+    if (!/[A-Za-z]/.test(value) && !/[^\x00-\x7F]/.test(value)) {
+      wordsResult.innerHTML = '';
+      showError(wordsError, 'Please enter a word containing at least one letter — numbers or punctuation alone cannot be converted.');
+      return;
+    }
+    await dictionaryReady;
+    if (!wordifier) {
+      showError(wordsError, DICTIONARY_LOAD_ERROR);
+      return;
+    }
+    try {
+      const number = Wordifier.wordsToNumber(value);
+      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
+    } catch (err) {
+      // #69: non-ASCII letters now raise from wordsToNumber; show the
+      // friendly WordifierError message instead of an uncaught throw.
+      if (err instanceof WordifierError) {
+        showError(wordsError, err.message || 'Please enter a word or number.');
+      } else {
+        console.error(err);
+        showError(wordsError, 'Please enter a word or number.');
+      }
+      wordsResult.innerHTML = '';
+    }
+  } catch (err) {
+    // Backstop (#76 criterion 2): nothing in this handler — the
+    // dictionary wait, value access, or error rendering — may escape
+    // as an uncaught exception; show the friendly error instead.
+    console.error(err);
+    try {
+      showError(wordsError, 'Please enter a word or number.');
+    } catch (_) {
+      // Error element itself unavailable; nothing safe left to render.
+    }
     wordsResult.innerHTML = '';
-    showError(wordsError, 'Please enter a word or number.');
-    return;
   }
-  const number = Wordifier.wordsToNumber(value);
-  wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
 });
 
 function escapeHtml(str) {

@@ -45,3 +45,5 @@ jobs:
           node --check assets/js/app.js
           node --check assets/js/trie.js
           node --check assets/js/wordifier.js
+      - name: Run Node parity harness
+        run: node test-js/parity.mjs

@@ -23,11 +23,10 @@ Main 3 functionalities are:
 
 Run the setup commands below from the repository root (they use
 paths relative to it, and the demo server serves the current
-directory). Once set up, pytest and `run_code.py` work from any
-working directory when invoked by path — for example with absolute
-paths from `/tmp` — because they resolve repo files from their own
-location, not the cwd. The usage snippet below is the exception: its
-relative `data/...` dictionary path is resolved against the cwd.
+directory). Once set up, pytest, `run_code.py`, and the usage
+snippet work from any working directory — for example with absolute
+paths from `/tmp` — because they resolve repo/packaged data files
+from their own location, not the cwd.
 
 ```bash
 python3 -m venv .venv
@@ -60,15 +59,19 @@ over http as above, or use the live demo linked at the top of this file.
 
 ## Usage
 
-Note: the snippet's `data/...` path below is relative to the current
-working directory, so run it from the repository root or replace it
-with an absolute path (as `run_code.py` does with `Path(__file__)`).
+Note: the snippet loads the dictionary bundled as package data
+(`load_bundled_dictionary()`, resolving `data/google_10000_medium.txt`
+via the installed package), so it works from any working directory
+both in a checkout and after `pip install .`; no checkout path is
+needed. Passing the relative `data/google_10000_medium.txt` path to
+`add_words_to_dictionary()` likewise falls back to the bundled copy
+when no such file exists relative to the cwd.
 
 ```python
 from  algorithm.wordifier import Wordifier
 
 wordifier = Wordifier()
-wordifier.add_words_to_dictionary("data/google_10000_medium.txt")
+wordifier.load_bundled_dictionary()
 number = "9878724665"
 wordified_number = "9878SCHOOL"
 response = Wordifier.words_to_number(wordified_number) # returns phone number

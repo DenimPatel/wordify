@@ -11,7 +11,8 @@
 // node:assert failure exits non-zero.
 //
 // Scope: the canonical parity fixtures mandated by #100, plus
-// representative error behaviour from #68 (Trie backtick), #70
+// representative error behaviour from #68 (Trie backtick), #69
+// (non-ASCII letters), #70
 // (empty/short inputs), #71 (non-string inputs), #73 (max-length
 // guard) and #113 (non-digit inputs). The exhaustive error matrices
 // still live in the pytest JS harnesses (test/test_wordifier_*_js.py,
@@ -34,8 +35,8 @@ for (const rel of ['assets/js/trie.js', 'assets/js/wordifier.js']) {
 }
 // Class declarations in a vm script do not attach to the global object;
 // capture them explicitly so the outer module can assert on them.
-vm.runInContext('globalThis.__exports = { Trie, Wordifier, WordifierError };', ctx);
-const { Trie, Wordifier, WordifierError } = ctx.__exports;
+vm.runInContext('globalThis.__exports = { Trie, Wordifier, WordifierError, findNumberToCharacterMapping, findAllCombinations };', ctx);
+const { Trie, Wordifier, WordifierError, findNumberToCharacterMapping, findAllCombinations } = ctx.__exports;
 
 const words = JSON.parse(fs.readFileSync(path.join(repoRoot, 'data/words.json'), 'utf8'));
 assert.ok(Array.isArray(words) && words.length > 0, 'data/words.json must be a non-empty array');
@@ -84,6 +85,23 @@ assert.strictEqual(wordifier.numberToWords('5574992'), '55PIZZA');
 assert.strictEqual(wordifier.numberToWords('(987) 872-4665'), '9878SCHOOL');
 // At-limit boundary (#73): the 13-digit corpus number still wordifies.
 assert.strictEqual(wordifier.numberToWords('7246837468468'), '72INTERIM8468');
+
+// #124 criterion 1: mutating the array returned by
+// findNumberToCharacterMapping must not corrupt the shared
+// NUMBER_TO_CHARACTERS constant for later lookups/combinations.
+{
+  const returned = findNumberToCharacterMapping('2');
+  returned.push('Z');
+  returned.pop();
+  returned.push('Z');
+  returned.splice(0, 1);
+  assert.deepStrictEqual(fromVm(findNumberToCharacterMapping('2')), ['A', 'B', 'C']);
+  assert.deepStrictEqual(fromVm(findAllCombinations('22')), [
+    'AA', 'AB', 'AC',
+    'BA', 'BB', 'BC',
+    'CA', 'CB', 'CC',
+  ]);
+}
 
 // #68: backtick must not alias 'z' via a '-1' expando child, and a
 // rejected insert leaves the Trie unchanged (no partial children).
@@ -146,5 +164,18 @@ for (const bad of nonDigitInputs) {
   expectWordifierError(`allWordifications(${JSON.stringify(bad)})`, () => wordifier.allWordifications(bad), /digits only/);
 }
 expectWordifierError("numberToWords('9871054665')", () => wordifier.numberToWords('9871054665'), /cannot contain 0 or 1/);
+
+// #69: non-ASCII letters in words->number raise WordifierError
+// naming the unsupported character (parity with Python ValueError);
+// no silent pass-through such as '223é'. ASCII behaviour unchanged.
+for (const [bad, char] of [['café', 'é'], ['É', 'É'], ['naïve', 'ï']]) {
+  expectWordifierError(`wordsToNumber(${JSON.stringify(bad)})`, () => Wordifier.wordsToNumber(bad), /Unsupported/);
+  let err;
+  try { Wordifier.wordsToNumber(bad); } catch (e) { err = e; }
+  assert.ok(err && err.message.includes(char), `wordsToNumber(${JSON.stringify(bad)}) should name '${char}': ${err && err.message}`);
+}
+assert.strictEqual(Wordifier.wordsToNumber('HELLO'), '43556');
+assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT'), '18-7877678');
+assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
 
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

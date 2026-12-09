@@ -1,9 +1,11 @@
 """
 Testing module for data loading functions
 """
+import builtins
+
 import pytest
 import utils.utils as utils_module
-from utils.utils import read_string_to_number_mapping
+from utils.utils import read_string_to_number_mapping, string_to_number
 
 class TestReadStringToNumber:
     """
@@ -80,3 +82,42 @@ class TestReadStringToNumber:
         mapping_file.write_bytes("É 2\nA 2\n".encode("utf-8"))
         monkeypatch.setattr(utils_module, "_MAPPING_FILE", mapping_file)
         assert read_string_to_number_mapping() == {"É": "2", "A": "2"}
+
+    @staticmethod
+    def test_mapping_file_read_once_per_process(tmp_path, monkeypatch):
+        """
+        #116 criterion 1: repeated string_to_number calls open the
+        mapping file exactly once per process. A unique tmp copy
+        guarantees a cold cache entry regardless of test order.
+        """
+        mapping_file = tmp_path / "char_number_correspodence.txt"
+        mapping_file.write_bytes(
+            utils_module._MAPPING_FILE.read_bytes())
+        monkeypatch.setattr(utils_module, "_MAPPING_FILE", mapping_file)
+        real_open = builtins.open
+        opens = []
+
+        def counting_open(file, *args, **kwargs):
+            if str(file) == str(mapping_file):
+                opens.append(str(file))
+            return real_open(file, *args, **kwargs)
+
+        monkeypatch.setattr(utils_module, "open", counting_open,
+                            raising=False)
+        results = [string_to_number("9878SCHOOL") for _ in range(5)]
+        assert results == ["9878724665"] * 5
+        assert len(opens) == 1
+
+    @staticmethod
+    def test_mutating_returned_mapping_does_not_corrupt_cache():
+        """
+        #116/#124: the mapping handed out by
+        read_string_to_number_mapping is a copy; mutating it must
+        not corrupt the cached mapping used by string_to_number.
+        """
+        mapping = read_string_to_number_mapping()
+        mapping["A"] = "9"
+        del mapping["B"]
+        mapping["Q"] = "0"
+        assert string_to_number("ABQ") == "227"
+        assert read_string_to_number_mapping()["A"] == "2"
