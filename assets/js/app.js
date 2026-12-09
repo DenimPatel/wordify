@@ -1,8 +1,24 @@
 // mobile menu
 const menuBtn = document.getElementById('menuBtn');
 const navLinks = document.getElementById('navLinks');
-menuBtn.addEventListener('click', () => navLinks.classList.toggle('open'));
-navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => navLinks.classList.remove('open')));
+function setMenu(open) {
+  navLinks.classList.toggle('open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+}
+menuBtn.addEventListener('click', () => setMenu(!navLinks.classList.contains('open')));
+navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+document.addEventListener('click', (e) => {
+  if (!navLinks.classList.contains('open')) return;
+  if (menuBtn.contains(e.target) || navLinks.contains(e.target)) return;
+  setMenu(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && navLinks.classList.contains('open')) {
+    setMenu(false);
+    menuBtn.focus();
+  }
+});
+setMenu(false);
 
 // footer year
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -40,15 +56,28 @@ demoTabs.forEach(tab => {
 
 // wordifier setup
 let wordifier = null;
+const DICTIONARY_LOAD_ERROR = 'Dictionary failed to load. Please refresh and try again.';
+const NUMBER_INPUT_ERROR = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
 const dictionaryReady = fetch('data/words.json')
-  .then(res => res.json())
+  .then(res => {
+    if (!res.ok) {
+      throw new Error('Failed to load dictionary: HTTP ' + res.status);
+    }
+    return res.json();
+  })
   .then(words => {
+    if (!Array.isArray(words) || words.length === 0 ||
+        !words.every(word => typeof word === 'string' && /^[a-z]+$/.test(word))) {
+      throw new Error('Failed to load dictionary: unexpected payload');
+    }
     const trie = new Trie();
     words.forEach(word => trie.insert(word));
     wordifier = new Wordifier(trie);
   })
   .catch(err => {
     console.error('Failed to load dictionary', err);
+    showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
+    showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
   });
 
 function showError(errorEl, message) {
@@ -72,11 +101,15 @@ numberForm.addEventListener('submit', async (e) => {
   clearError(numberError);
   await dictionaryReady;
   if (!wordifier) {
-    showError(numberError, 'Dictionary failed to load. Please refresh and try again.');
+    showError(numberError, DICTIONARY_LOAD_ERROR);
     return;
   }
   const value = numberInput.value.trim();
-  if (!value) return;
+  if (!value) {
+    numberResult.innerHTML = '';
+    showError(numberError, 'Please enter a phone number.');
+    return;
+  }
   try {
     const best = wordifier.numberToWords(value);
     const all = wordifier.allWordifications(value);
@@ -95,7 +128,12 @@ numberForm.addEventListener('submit', async (e) => {
     }
     numberResult.innerHTML = html;
   } catch (err) {
-    showError(numberError, err.message || 'Enter a valid phone number (digits after the first two cannot include 0 or 1).');
+    if (err instanceof WordifierError) {
+      showError(numberError, err.message || NUMBER_INPUT_ERROR);
+    } else {
+      console.error(err);
+      showError(numberError, NUMBER_INPUT_ERROR);
+    }
     numberResult.innerHTML = '';
   }
 });
@@ -111,11 +149,15 @@ wordsForm.addEventListener('submit', async (e) => {
   clearError(wordsError);
   await dictionaryReady;
   if (!wordifier) {
-    showError(wordsError, 'Dictionary failed to load. Please refresh and try again.');
+    showError(wordsError, DICTIONARY_LOAD_ERROR);
     return;
   }
   const value = wordsInput.value.trim();
-  if (!value) return;
+  if (!value) {
+    wordsResult.innerHTML = '';
+    showError(wordsError, 'Please enter a word or number.');
+    return;
+  }
   const number = Wordifier.wordsToNumber(value);
   wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
 });

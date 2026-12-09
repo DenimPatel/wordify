@@ -19,9 +19,13 @@ class Wordifier:
         self.dictionary = Dictionary()
     
     def _is_valid_query(self, number_query):
+        if len(number_query) < 3:
+            raise ValueError(
+                "Number must clean to at least 3 characters to wordify.")
         number_query = number_query[2:]
         if "0" in number_query or "1" in number_query:
-            raise ValueError
+            raise ValueError(
+                "Digits after the first two cannot contain 0 or 1.")
         return True
 
     def all_wordifications(self, number):
@@ -29,7 +33,7 @@ class Wordifier:
         Returns All wordification
         """
         query = remove_non_alpha_numeric(number)
-        assert self._is_valid_query(query)
+        self._is_valid_query(query)
         result = []
         for i in range(2, len(query)):
             query_to_combinations = query[i:]
@@ -45,6 +49,8 @@ class Wordifier:
         """
         converts wordified phone number into numeric phone number
         """
+        if not query_string:
+            raise ValueError("Cannot convert an empty string to a number.")
         return string_to_number(query_string)
 
     def number_to_words(self, number):
@@ -54,7 +60,7 @@ class Wordifier:
         query = remove_non_alpha_numeric(number)
         result = ""
         last_word = ""
-        assert self._is_valid_query(query)
+        self._is_valid_query(query)
         for i in range(2, len(query)):
             query_to_combinations = query[i:]
             all_combinations = self.find_all_combinations(query_to_combinations)
@@ -96,6 +102,8 @@ class Wordifier:
         """
         From the query number, find all the combinations of words possible
         """
+        if not query_number:
+            raise ValueError("Cannot find combinations for an empty number.")
         all_combinations = []
         ans = find_number_to_character_mapping(query_number[0])
         curr_ans = []

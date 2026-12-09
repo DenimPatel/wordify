@@ -17,11 +17,18 @@ for (const [digit, chars] of Object.entries(NUMBER_TO_CHARACTERS)) {
   chars.forEach((char) => { CHARACTER_TO_NUMBER[char] = digit; });
 }
 
+const DIGITS_ONLY_MESSAGE = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
+
 function findNumberToCharacterMapping(digit) {
   return NUMBER_TO_CHARACTERS[digit] || null;
 }
 
 function removeNonAlphaNumeric(input) {
+  // Non-ASCII input can never be a phone number; reject it instead of
+  // silently stripping it into a misleading valid-looking number.
+  if (/[^\x00-\x7F]/.test(input)) {
+    throw new WordifierError(DIGITS_ONLY_MESSAGE);
+  }
   // mirrors Python's re.sub(r'\W+', '', input) — \w is [A-Za-z0-9_]
   return input.replace(/[^a-zA-Z0-9_]+/g, '');
 }
@@ -39,11 +46,20 @@ function stringToNumber(text) {
 }
 
 function findAllCombinations(queryNumber) {
+  if (!queryNumber) {
+    throw new WordifierError('Cannot find combinations for an empty number.');
+  }
   const allCombinations = [];
   let ans = findNumberToCharacterMapping(queryNumber[0]);
+  if (!ans) {
+    throw new WordifierError(DIGITS_ONLY_MESSAGE);
+  }
   let currAns = [];
   for (let iterator = 1; iterator < queryNumber.length; iterator++) {
     const chars = findNumberToCharacterMapping(queryNumber[iterator]);
+    if (!chars) {
+      throw new WordifierError(DIGITS_ONLY_MESSAGE);
+    }
     for (const eachAns of ans) {
       for (const char of chars) {
         currAns.push(eachAns + char);
@@ -64,6 +80,12 @@ class Wordifier {
   }
 
   _isValidQuery(numberQuery) {
+    if (/[^0-9]/.test(numberQuery)) {
+      throw new WordifierError(DIGITS_ONLY_MESSAGE);
+    }
+    if (numberQuery.length < 3) {
+      throw new WordifierError('Number must clean to at least 3 characters to wordify.');
+    }
     const rest = numberQuery.slice(2);
     if (rest.includes('0') || rest.includes('1')) {
       throw new WordifierError('Digits after the first two cannot contain 0 or 1.');
@@ -117,6 +139,9 @@ class Wordifier {
   }
 
   static wordsToNumber(queryString) {
+    if (!queryString) {
+      throw new WordifierError('Cannot convert an empty string to a number.');
+    }
     return stringToNumber(queryString);
   }
 }

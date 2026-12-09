@@ -14,10 +14,17 @@ class Trie {
   }
 
   static charToIndex(character) {
-    return character.charCodeAt(0) - 'a'.charCodeAt(0);
+    const index = character.charCodeAt(0) - 'a'.charCodeAt(0);
+    if (index < 0 || index > 25) {
+      throw new Error(`Invalid character ${JSON.stringify(character)}: Trie only supports 'a'-'z'.`);
+    }
+    return index;
   }
 
   insert(key) {
+    for (let level = 0; level < key.length; level++) {
+      Trie.charToIndex(key[level]);
+    }
     let currentNode = this.root;
     for (let level = 0; level < key.length; level++) {
       const index = Trie.charToIndex(key[level]);

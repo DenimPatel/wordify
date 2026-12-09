@@ -32,7 +32,11 @@ class Trie:
             a -> 0
             z -> 25
         """
-        return ord(character)-ord('a')
+        index = ord(character)-ord('a')
+        if not 0 <= index < 26:
+            raise ValueError(
+                f"Invalid character {character!r}: Trie only supports 'a'-'z'")
+        return index
 
     @staticmethod
     def get_new_node():
@@ -45,6 +49,8 @@ class Trie:
         """
         Insert key value into Trie Data structure
         """
+        for character in key:
+            self.char_to_index(character)
         current_node = self.root
         length = len(key)
         for level in range(length):
