@@ -1,1 +1,11 @@
 *.pyc
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.coverage.*
+.venv/
+venv/
+.DS_Store
+.vscode/
+.playwright-mcp/
