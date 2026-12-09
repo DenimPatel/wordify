@@ -55,7 +55,7 @@ All wordification for Number:  9878724665
 ## Contributing
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
-Please make sure to update tests as appropriate.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, running the tests, the Python/JavaScript parity rule, dictionary rules and the PR checklist.
 
 ## License
 [MIT](https://choosealicense.com/licenses/mit/)
