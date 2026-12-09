@@ -88,19 +88,31 @@ class Trie:
         """
         Search whether all words in input string is present or not
         Return bool
+
+        Iterative DP over positions (#125): reachable[i] means
+        key[:i] segments into dictionary words. From each reachable
+        position walk the Trie until a child is missing, marking
+        each end-of-word position reachable. This is bounded by
+        positions x longest word (no exponential backtracking on
+        adversarial inputs) and uses no recursion (deep inputs are
+        safe). Empty input keeps the original root-flag result
+        (False on a fresh Trie).
         """
         key = key.lower()
-        current_node = self.root
         length = len(key)
-        temp_ans = False
-        for level in range(length):
-            index = self.char_to_index(key[level])
-            if not current_node.children[index]:
-                return False
-            current_node = current_node.children[index]
-            if current_node.is_end_of_the_word and level != length-1:
-                temp_ans = self.search_multi_words(key[level+1:])
-                if temp_ans:
-                    return True
-        # (current_node != None and current_node.is_end_of_the_word) or temp_ans
-        return current_node.is_end_of_the_word if current_node is not None else temp_ans
+        if length == 0:
+            return self.root.is_end_of_the_word
+        reachable = [False] * (length + 1)
+        reachable[0] = True
+        for start in range(length):
+            if not reachable[start]:
+                continue
+            current_node = self.root
+            for level in range(start, length):
+                index = self.char_to_index(key[level])
+                if not current_node.children[index]:
+                    break
+                current_node = current_node.children[index]
+                if current_node.is_end_of_the_word:
+                    reachable[level + 1] = True
+        return reachable[length]

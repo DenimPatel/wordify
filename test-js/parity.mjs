@@ -212,4 +212,25 @@ assert.strictEqual(Wordifier.wordsToNumber('HELLO'), '43556');
 assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT'), '18-7877678');
 assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
 
+// #125: searchMultiWords is bounded-time and non-recursive. Trie with
+// only a/aa/aaa: 'a'*40+'b' is False in under 1s (recursive version
+// took 7195ms at 'a'*30+'b'); only 'a': 'a'*5000 is True with no
+// RangeError; '' on a fresh Trie is False; helloworld split works.
+{
+  const advTrie = new Trie();
+  for (const word of ['a', 'aa', 'aaa']) advTrie.insert(word);
+  const start = Date.now();
+  assert.strictEqual(advTrie.searchMultiWords('a'.repeat(40) + 'b'), false);
+  assert.ok(Date.now() - start < 1000, 'adversarial searchMultiWords must be < 1s');
+  const depthTrie = new Trie();
+  depthTrie.insert('a');
+  assert.strictEqual(depthTrie.searchMultiWords('a'.repeat(5000)), true);
+  assert.strictEqual(new Trie().searchMultiWords(''), false);
+  const helloTrie = new Trie();
+  helloTrie.insert('hello');
+  helloTrie.insert('world');
+  assert.strictEqual(helloTrie.searchMultiWords('helloworld'), true);
+  assert.strictEqual(helloTrie.searchMultiWords('helloworldx'), false);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

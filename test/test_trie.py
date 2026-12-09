@@ -1,6 +1,9 @@
 """
 To test the Trie data structure and its methods
 """
+import inspect
+import time
+
 import pytest
 
 from algorithm.trie import TrieNode, Trie
@@ -217,3 +220,68 @@ class TestTrieDS:
             assert trie_ds.search("a") is False
             assert trie_ds.root.is_end_of_the_word is False
             assert all(child is None for child in trie_ds.root.children)
+
+    @staticmethod
+    def test_trie_search_multiword_helloworld_and_fallthrough():
+        """
+        Multi-word split (helloworld), case-insensitive input, and
+        end-of-word fallthrough: an early end-of-word whose suffix
+        fails must not stop a longer word from matching (#125).
+        Also locks the pre-rewrite invalid-character equivalence:
+        '`' raises when reached, 'b`' returns False (missing child
+        encountered first) -- probed exhaustively before the rewrite.
+        """
+        trie_ds = Trie()
+        trie_ds.insert("hello")
+        trie_ds.insert("world")
+        assert trie_ds.search_multi_words("helloworld") is True
+        assert trie_ds.search_multi_words("HELLOworld") is True
+        assert trie_ds.search_multi_words("helloworldx") is False
+        assert trie_ds.search_multi_words("") is False
+        fall = Trie()
+        fall.insert("a")
+        fall.insert("abc")
+        assert fall.search_multi_words("abc") is True
+        assert fall.search_multi_words("ab") is False
+        with pytest.raises(ValueError):
+            fall.search_multi_words("`")
+        only_a = Trie()
+        only_a.insert("a")
+        assert only_a.search_multi_words("b`") is False
+
+    @staticmethod
+    def test_trie_search_multiword_empty_fresh_trie_false():
+        """search_multi_words('') on a fresh Trie is False (#125)."""
+        assert Trie().search_multi_words("") is False
+
+    @staticmethod
+    def test_trie_search_multiword_adversarial_timing():
+        """
+        a/aa/aaa with 'a'*40+'b' returns False in under 1s (#125
+        criterion 2); the recursive version exceeded a 10s timeout
+        at 'a'*30+'b' (2.30s at 'a'*24+'b').
+        """
+        trie_ds = Trie()
+        for word in ("a", "aa", "aaa"):
+            trie_ds.insert(word)
+        start = time.perf_counter()
+        assert trie_ds.search_multi_words("a" * 40 + "b") is False
+        assert time.perf_counter() - start < 1.0
+
+    @staticmethod
+    def test_trie_search_multiword_deep_no_recursion_error():
+        """Only 'a' inserted: 'a'*5000 returns True (#125 criterion 3)."""
+        trie_ds = Trie()
+        trie_ds.insert("a")
+        assert trie_ds.search_multi_words("a" * 5000) is True
+
+    @staticmethod
+    def test_trie_search_multiword_is_not_recursive():
+        """
+        No recursive call remains inside search_multi_words (#125
+        criterion 4): the method definition is the only occurrence
+        of its own name-with-paren in its source.
+        """
+        source = inspect.getsource(Trie.search_multi_words)
+        assert source.count("search_multi_words(") == 1
+        assert "self.search_multi_words" not in source

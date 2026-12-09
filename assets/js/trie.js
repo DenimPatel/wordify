@@ -59,24 +59,34 @@ class Trie {
   }
 
   searchMultiWords(key) {
+    // Iterative DP over positions (#125), mirroring
+    // algorithm/trie.py: reachable[i] means key.slice(0, i)
+    // segments into dictionary words. Bounded by positions x
+    // longest word, no recursion. Empty input keeps the original
+    // root-flag result (false on a fresh Trie).
     key = key.toLowerCase();
-    let currentNode = this.root;
-    let tempAns = false;
-    for (let level = 0; level < key.length; level++) {
-      const index = Trie.charToIndex(key[level]);
-      if (!currentNode.children[index]) {
-        return false;
+    const length = key.length;
+    if (length === 0) {
+      return this.root.isEndOfWord;
+    }
+    const reachable = new Array(length + 1).fill(false);
+    reachable[0] = true;
+    for (let start = 0; start < length; start++) {
+      if (!reachable[start]) {
+        continue;
       }
-      currentNode = currentNode.children[index];
-      if (currentNode.isEndOfWord) {
-        if (level !== key.length - 1) {
-          tempAns = this.searchMultiWords(key.slice(level + 1));
-          if (tempAns) {
-            return true;
-          }
+      let currentNode = this.root;
+      for (let level = start; level < length; level++) {
+        const index = Trie.charToIndex(key[level]);
+        if (!currentNode.children[index]) {
+          break;
+        }
+        currentNode = currentNode.children[index];
+        if (currentNode.isEndOfWord) {
+          reachable[level + 1] = true;
         }
       }
     }
-    return currentNode !== null ? currentNode.isEndOfWord : tempAns;
+    return reachable[length];
   }
 }
