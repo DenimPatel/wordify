@@ -112,3 +112,44 @@ class TestWordifier:
         with pytest.raises(ValueError):
             query = "803-308-9336"
             ready_wordifier.all_wordifications(query)
+
+    @staticmethod
+    def test_short_number_inputs_raise_value_error(ready_wordifier):
+        """
+        Inputs cleaning to fewer than 3 chars must raise ValueError,
+        never silent ''/[] (issue #70 criterion 1).
+        """
+        for bad in ("", "1", "12", "ab", "---", "(12)"):
+            with pytest.raises(ValueError):
+                ready_wordifier.number_to_words(bad)
+            with pytest.raises(ValueError):
+                ready_wordifier.all_wordifications(bad)
+
+    @staticmethod
+    def test_legitimate_no_match_still_returns_empty(ready_wordifier):
+        """
+        A valid-length number with no dictionary word still
+        returns ''/[] (issue #70 criterion 3).
+        """
+        assert ready_wordifier.number_to_words("2222") == ""
+        assert ready_wordifier.all_wordifications("2222") == []
+
+    @staticmethod
+    def test_words_to_number_empty_raises(ready_wordifier):
+        """
+        Defined policy (issue #70 criterion 2): empty input is
+        invalid in both ports and raises (ValueError here,
+        WordifierError in JS) instead of silently returning ''.
+        Short non-empty input still converts.
+        """
+        with pytest.raises(ValueError):
+            ready_wordifier.words_to_number("")
+        assert ready_wordifier.words_to_number("A") == "2"
+
+    @staticmethod
+    def test_find_all_combinations_empty_raises_value_error():
+        """
+        Empty input raises ValueError, never IndexError (#70).
+        """
+        with pytest.raises(ValueError):
+            Wordifier.find_all_combinations("")

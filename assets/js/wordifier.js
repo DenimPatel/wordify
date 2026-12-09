@@ -39,6 +39,9 @@ function stringToNumber(text) {
 }
 
 function findAllCombinations(queryNumber) {
+  if (!queryNumber) {
+    throw new WordifierError('Cannot find combinations for an empty number.');
+  }
   const allCombinations = [];
   let ans = findNumberToCharacterMapping(queryNumber[0]);
   let currAns = [];
@@ -64,6 +67,9 @@ class Wordifier {
   }
 
   _isValidQuery(numberQuery) {
+    if (numberQuery.length < 3) {
+      throw new WordifierError('Number must clean to at least 3 characters to wordify.');
+    }
     const rest = numberQuery.slice(2);
     if (rest.includes('0') || rest.includes('1')) {
       throw new WordifierError('Digits after the first two cannot contain 0 or 1.');
@@ -117,6 +123,9 @@ class Wordifier {
   }
 
   static wordsToNumber(queryString) {
+    if (!queryString) {
+      throw new WordifierError('Cannot convert an empty string to a number.');
+    }
     return stringToNumber(queryString);
   }
 }
