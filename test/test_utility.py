@@ -3,6 +3,7 @@ test module for basic utility functions
 """
 import pytest
 
+from algorithm.wordifier import Wordifier
 from utils.utils import remove_non_alpha_numeric, \
     string_to_number, \
     find_number_to_character_mapping
@@ -122,3 +123,22 @@ class TestNumberToCharacterMapping:
         assert find_number_to_character_mapping("0") is None
         assert find_number_to_character_mapping("Z") is None
         assert find_number_to_character_mapping("@") is None
+
+    @staticmethod
+    def test_mutating_returned_mapping_does_not_corrupt_later_lookups():
+        """
+        #124 criterion 2: mutating a returned list (append/pop/del)
+        must not affect subsequent lookups or combinations, under the
+        current fresh-dict implementation or a module-constant one.
+        """
+        returned = find_number_to_character_mapping("2")
+        returned.append("Z")
+        returned.pop()
+        returned.append("Z")
+        del returned[0:1]
+        assert find_number_to_character_mapping("2") == ["A", "B", "C"]
+        assert Wordifier.find_all_combinations("22") == [
+            "AA", "AB", "AC",
+            "BA", "BB", "BC",
+            "CA", "CB", "CC",
+        ]

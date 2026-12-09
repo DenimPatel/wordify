@@ -34,8 +34,8 @@ for (const rel of ['assets/js/trie.js', 'assets/js/wordifier.js']) {
 }
 // Class declarations in a vm script do not attach to the global object;
 // capture them explicitly so the outer module can assert on them.
-vm.runInContext('globalThis.__exports = { Trie, Wordifier, WordifierError };', ctx);
-const { Trie, Wordifier, WordifierError } = ctx.__exports;
+vm.runInContext('globalThis.__exports = { Trie, Wordifier, WordifierError, findNumberToCharacterMapping, findAllCombinations };', ctx);
+const { Trie, Wordifier, WordifierError, findNumberToCharacterMapping, findAllCombinations } = ctx.__exports;
 
 const words = JSON.parse(fs.readFileSync(path.join(repoRoot, 'data/words.json'), 'utf8'));
 assert.ok(Array.isArray(words) && words.length > 0, 'data/words.json must be a non-empty array');
@@ -84,6 +84,23 @@ assert.strictEqual(wordifier.numberToWords('5574992'), '55PIZZA');
 assert.strictEqual(wordifier.numberToWords('(987) 872-4665'), '9878SCHOOL');
 // At-limit boundary (#73): the 13-digit corpus number still wordifies.
 assert.strictEqual(wordifier.numberToWords('7246837468468'), '72INTERIM8468');
+
+// #124 criterion 1: mutating the array returned by
+// findNumberToCharacterMapping must not corrupt the shared
+// NUMBER_TO_CHARACTERS constant for later lookups/combinations.
+{
+  const returned = findNumberToCharacterMapping('2');
+  returned.push('Z');
+  returned.pop();
+  returned.push('Z');
+  returned.splice(0, 1);
+  assert.deepStrictEqual(fromVm(findNumberToCharacterMapping('2')), ['A', 'B', 'C']);
+  assert.deepStrictEqual(fromVm(findAllCombinations('22')), [
+    'AA', 'AB', 'AC',
+    'BA', 'BB', 'BC',
+    'CA', 'CB', 'CC',
+  ]);
+}
 
 // #68: backtick must not alias 'z' via a '-1' expando child, and a
 // rejected insert leaves the Trie unchanged (no partial children).

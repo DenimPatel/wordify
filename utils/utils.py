@@ -72,6 +72,8 @@ def find_number_to_character_mapping(number):
     mapping["8"] = ["T", "U", "V"]
     mapping["9"] = ["W", "X", "Y", "Z"]
     try:
-        return mapping[number]
+        # Return a copy (#124): callers must not corrupt shared/future
+        # module-level keypad constants by mutating the result.
+        return list(mapping[number])
     except KeyError:
         return None

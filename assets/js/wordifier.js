@@ -35,7 +35,9 @@ function requireString(value, name) {
 }
 
 function findNumberToCharacterMapping(digit) {
-  return NUMBER_TO_CHARACTERS[digit] || null;
+  const chars = NUMBER_TO_CHARACTERS[digit];
+  // Return a copy (#124): callers must not mutate the shared constant.
+  return chars ? [...chars] : null;
 }
 
 function removeNonAlphaNumeric(input) {
