@@ -309,3 +309,14 @@ footer{padding:36px 0;}
   .hero-meta{gap:22px;}
   .demo-form{flex-direction:column;align-items:stretch;}
 }
+/* Reduced motion (#91): no smooth scroll or transitions; reveal content
+   is shown statically (JS Trie/reveal fallbacks already handle theirs). */
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto;}
+  *,*::before,*::after{
+    transition-duration:0.01ms !important;transition-delay:0ms !important;
+    animation-duration:0.01ms !important;animation-delay:0ms !important;
+    animation-iteration-count:1 !important;scroll-behavior:auto !important;
+  }
+  .reveal{opacity:1;transform:none;}
+}
