@@ -51,6 +51,11 @@ a:focus-visible,button:focus-visible,input:focus-visible{
 img{max-width:100%;display:block;}
 .wrap{max-width:var(--maxw);margin:0 auto;padding:0 28px;}
 section{padding:96px 0;border-top:1px solid var(--line);}
+/* Anchor jumps (#81): sticky header renders ~85px tall (84.2px @1280,
+   85px @390); 96px scroll-margin clears it at every width for all
+   section[id] targets incl. #top and the #demo skip-link target.
+   No effect on layout at rest. */
+section[id]{scroll-margin-top:96px;}
 section:first-of-type{border-top:none;}
 .eyebrow{
   display:inline-flex;align-items:center;gap:8px;
