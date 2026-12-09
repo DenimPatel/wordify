@@ -8,6 +8,13 @@ from algorithm.dictionary import Dictionary
 from utils.utils import find_number_to_character_mapping, string_to_number, \
      remove_non_alpha_numeric
 
+# Maximum cleaned length accepted by number_to_words/all_wordifications.
+# find_all_combinations materialises 3^n-4^n strings, so unbounded input
+# hangs/OOMs; 13 allows the longest test-corpus numbers (e.g. 13-digit
+# 7246837468468, ~1s) while failing fast beyond it. words_to_number is
+# linear and intentionally unbounded.
+MAX_NUMBER_LENGTH = 13
+
 class Wordifier:
     """
     Main methods includes:
@@ -22,6 +29,10 @@ class Wordifier:
         if len(number_query) < 3:
             raise ValueError(
                 "Number must clean to at least 3 characters to wordify.")
+        if len(number_query) > MAX_NUMBER_LENGTH:
+            raise ValueError(
+                f"Number must clean to at most {MAX_NUMBER_LENGTH} "
+                "characters to wordify.")
         number_query = number_query[2:]
         if "0" in number_query or "1" in number_query:
             raise ValueError(

@@ -19,6 +19,11 @@ for (const [digit, chars] of Object.entries(NUMBER_TO_CHARACTERS)) {
 
 const DIGITS_ONLY_MESSAGE = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
 
+// Mirrors MAX_NUMBER_LENGTH in algorithm/wordifier.py (#73): cleaned
+// input over this length fails fast instead of materialising 3^n-4^n
+// combinations. wordsToNumber is linear and intentionally unbounded.
+const MAX_NUMBER_LENGTH = 13;
+
 function findNumberToCharacterMapping(digit) {
   return NUMBER_TO_CHARACTERS[digit] || null;
 }
@@ -85,6 +90,9 @@ class Wordifier {
     }
     if (numberQuery.length < 3) {
       throw new WordifierError('Number must clean to at least 3 characters to wordify.');
+    }
+    if (numberQuery.length > MAX_NUMBER_LENGTH) {
+      throw new WordifierError('Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
     }
     const rest = numberQuery.slice(2);
     if (rest.includes('0') || rest.includes('1')) {

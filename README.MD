@@ -69,7 +69,7 @@ All wordification for Number:  9878724665
 ['98STRAIN65', '987TRAIN65', '9878SCHOOL'] 
 ```
 ## Assumptions:
-- The number contains 9 to 12 digit
+- The cleaned number contains 3 to 13 characters (typical phone numbers are 9 to 12 digits). Inputs longer than 13 characters (`MAX_NUMBER_LENGTH` in `algorithm/wordifier.py`) raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The number can't have 0 and 1 digit except for the initial two positions
 - Initial two numbers are not used for wordification
 - Dictionary may contain duplicate words

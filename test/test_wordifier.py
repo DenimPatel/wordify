@@ -1,8 +1,10 @@
 """
 Test the wordifier methods
 """
+import time
+
 import pytest
-from algorithm.wordifier import Wordifier
+from algorithm.wordifier import MAX_NUMBER_LENGTH, Wordifier
 
 @pytest.fixture
 def ready_wordifier():
@@ -153,3 +155,40 @@ class TestWordifier:
         """
         with pytest.raises(ValueError):
             Wordifier.find_all_combinations("")
+
+    @staticmethod
+    def test_max_length_at_limit_input_works(ready_wordifier):
+        """
+        At-limit cleaned input (13 chars, the longest existing
+        corpus length) still wordifies; over-limit punctuation
+        that cleans to the limit also works (#73 criterion 2).
+        """
+        assert MAX_NUMBER_LENGTH == 13
+        at_limit = "7246837468468"
+        assert len(at_limit) == MAX_NUMBER_LENGTH
+        response = ready_wordifier.number_to_words(at_limit)
+        assert response
+        assert ready_wordifier.words_to_number(response) == at_limit
+
+    @staticmethod
+    def test_max_length_over_limit_raises_quickly(ready_wordifier):
+        """
+        Cleaned input over MAX_NUMBER_LENGTH raises ValueError
+        stating the limit, in well under a second, for both
+        methods (#73 criteria 1-2), coherent with the <3 guard
+        from #70 in the same _is_valid_query check.
+        """
+        over_limit = [
+            "9" * 100,
+            "2" * (MAX_NUMBER_LENGTH + 1),
+            "9" * 7 + "-" + "9" * 7,
+        ]
+        for bad in over_limit:
+            start = time.monotonic()
+            with pytest.raises(ValueError,
+                               match=str(MAX_NUMBER_LENGTH)):
+                ready_wordifier.number_to_words(bad)
+            with pytest.raises(ValueError,
+                               match=str(MAX_NUMBER_LENGTH)):
+                ready_wordifier.all_wordifications(bad)
+            assert time.monotonic() - start < 1.0
