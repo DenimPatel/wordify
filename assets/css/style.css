@@ -147,6 +147,7 @@ nav.links a:hover::after{width:100%;}
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
   padding:32px;box-shadow:var(--shadow);
 }
+.demo-label{display:block;margin-bottom:10px;font-family:'Manrope',sans-serif;font-size:14px;font-weight:700;color:var(--ink-soft);}
 .demo-form{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
 .demo-input{
   flex:1;min-width:220px;padding:13px 18px;border-radius:10px;border:1px solid var(--line);

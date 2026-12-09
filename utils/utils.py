@@ -6,6 +6,15 @@ import re
 import sys
 sys.path.append("../")
 
+def ensure_str_type(value, name):
+    """
+    Raise TypeError naming the expected str type unless value is str.
+    Callers invoke this first, before any re/file work (issue #71).
+    """
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be str, got {type(value).__name__}.")
+    return value
+
 def read_string_to_number_mapping():
     """
     return map which maps characters to numbers
@@ -21,12 +30,14 @@ def remove_non_alpha_numeric(input_string):
     """
     return string by removing non alpha numric characters from it
     """
+    ensure_str_type(input_string, "input_string")
     return re.sub(r'\W+', '', input_string)
 
 def string_to_number(text):
     """
     return string by replacing characters with corresponding number
     """
+    ensure_str_type(text, "text")
     mapping = read_string_to_number_mapping()
     ans = ""
     for char in text:

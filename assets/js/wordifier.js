@@ -19,11 +19,27 @@ for (const [digit, chars] of Object.entries(NUMBER_TO_CHARACTERS)) {
 
 const DIGITS_ONLY_MESSAGE = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
 
+// Mirrors MAX_NUMBER_LENGTH in algorithm/wordifier.py (#73): cleaned
+// input over this length fails fast instead of materialising 3^n-4^n
+// combinations. wordsToNumber is linear and intentionally unbounded.
+const MAX_NUMBER_LENGTH = 13;
+
+// Raise WordifierError naming the expected string unless value is a
+// string. Callers invoke this first (#71), before the #70/#73 checks,
+// so '' keeps its #70 error while null/number/object fail clearly.
+function requireString(value, name) {
+  if (typeof value !== 'string') {
+    const got = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+    throw new WordifierError(name + ' must be a string, got ' + got + '.');
+  }
+}
+
 function findNumberToCharacterMapping(digit) {
   return NUMBER_TO_CHARACTERS[digit] || null;
 }
 
 function removeNonAlphaNumeric(input) {
+  requireString(input, 'input');
   // Non-ASCII input can never be a phone number; reject it instead of
   // silently stripping it into a misleading valid-looking number.
   if (/[^\x00-\x7F]/.test(input)) {
@@ -34,6 +50,7 @@ function removeNonAlphaNumeric(input) {
 }
 
 function stringToNumber(text) {
+  requireString(text, 'text');
   let ans = '';
   for (const char of text) {
     if (/[a-zA-Z]/.test(char)) {
@@ -86,6 +103,9 @@ class Wordifier {
     if (numberQuery.length < 3) {
       throw new WordifierError('Number must clean to at least 3 characters to wordify.');
     }
+    if (numberQuery.length > MAX_NUMBER_LENGTH) {
+      throw new WordifierError('Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
+    }
     const rest = numberQuery.slice(2);
     if (rest.includes('0') || rest.includes('1')) {
       throw new WordifierError('Digits after the first two cannot contain 0 or 1.');
@@ -104,6 +124,7 @@ class Wordifier {
   }
 
   allWordifications(number) {
+    requireString(number, 'number');
     const query = removeNonAlphaNumeric(number);
     this._isValidQuery(query);
     const result = [];
@@ -119,6 +140,7 @@ class Wordifier {
   }
 
   numberToWords(number) {
+    requireString(number, 'number');
     const query = removeNonAlphaNumeric(number);
     this._isValidQuery(query);
     let result = '';
@@ -139,6 +161,7 @@ class Wordifier {
   }
 
   static wordsToNumber(queryString) {
+    requireString(queryString, 'queryString');
     if (!queryString) {
       throw new WordifierError('Cannot convert an empty string to a number.');
     }

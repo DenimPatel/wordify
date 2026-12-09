@@ -6,6 +6,10 @@ and a valid fetch, following test_app_dictionary_load.py. It covers
 issue #75: an empty/whitespace submit must clear the stale result and
 show a visible error in both panels (not silently return), and a
 subsequent valid submit must restore the result and clear the error.
+Also covers #101: an over-limit (cleaned >13) number submit must show
+the limit error fast and clear stale results without waiting on the
+dictionary fetch, while punctuation-heavy valid input (raw >13,
+cleaned <=13) still works.
 """
 
 import shutil
@@ -63,7 +67,7 @@ class El {
   requestSubmit() {}
 }
 
-function makeContext() {
+function makeContext(fetchImpl) {
   const byId = new Map();
   const getEl = (id) => { if (!byId.has(id)) byId.set(id, new El(id)); return byId.get(id); };
   const ctx = {
@@ -76,10 +80,10 @@ function makeContext() {
     },
     window: { matchMedia: () => ({ matches: true }) },
     console: { error: () => {}, log: () => {}, warn: () => {} },
-    fetch: async () => ({
+    fetch: fetchImpl || (async () => ({
       ok: true, status: 200,
       json: async () => ['school', 'train', 'strain', 'pizza'],
-    }),
+    })),
     setTimeout, clearTimeout,
     Event: class { constructor(type) { this.type = type; } },
   };
@@ -195,6 +199,57 @@ async function submit(getEl, formId, inputId, value) {
     getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent.trim() !== '',
     errState(getEl('wordsError')));
 
+  // #101 long number: cleaned length over the 13 limit shows the limit
+  // error fast, clears stale results, and stays usable afterwards.
+  getEl('numberResult').innerHTML = 'STALE';
+  const longZero = Date.now();
+  await submit(getEl, 'numberForm', 'numberInput', '9'.repeat(30));
+  check('number long: settles under 1s', Date.now() - longZero < 1000,
+    String(Date.now() - longZero) + 'ms');
+  check('number long: error visible stating 13',
+    getEl('numberError').classList.contains('visible') &&
+    getEl('numberError').textContent.includes('13'),
+    errState(getEl('numberError')));
+  check('number long: result cleared',
+    getEl('numberResult').innerHTML === '', JSON.stringify(getEl('numberResult').innerHTML));
+
+  // Cleaned (not raw) length governs: punctuation-heavy over-limit input
+  // errors, while punctuation-heavy valid input still wordifies.
+  await submit(getEl, 'numberForm', 'numberInput', '(999) 999-9999 9999');
+  check('number long-punctuated: error visible stating 13',
+    getEl('numberError').classList.contains('visible') &&
+    getEl('numberError').textContent.includes('13'),
+    errState(getEl('numberError')));
+  await submit(getEl, 'numberForm', 'numberInput', '(987) 872-4665');
+  check('number punctuated-valid-again: result shown',
+    getEl('numberResult').innerHTML.includes('9878SCHOOL'), getEl('numberResult').innerHTML);
+  check('number punctuated-valid-again: error cleared',
+    !getEl('numberError').classList.contains('visible') && getEl('numberError').textContent === '',
+    errState(getEl('numberError')));
+
+  // #101 pending dictionary: the long-input error must not be stuck
+  // behind `await dictionaryReady` (pre-fix the submit handler never
+  // settled and no error was shown while the fetch was pending).
+  const pending = makeContext(() => new Promise(() => {}));
+  pending.getEl('numberResult').innerHTML = 'STALE';
+  pending.getEl('numberInput').value = '9'.repeat(30);
+  const pendingHandler = pending.getEl('numberForm').listeners['submit'][0];
+  check('number long pending-dict: submit handler registered',
+    typeof pendingHandler === 'function', 'no submit listener');
+  if (pendingHandler) {
+    const settled = await Promise.race([
+      pendingHandler({ preventDefault() {} }).then(() => 'settled'),
+      new Promise((r) => setTimeout(() => r('timeout'), 1000)),
+    ]);
+    check('number long pending-dict: settles under 1s', settled === 'settled', settled);
+  }
+  check('number long pending-dict: error visible stating 13',
+    pending.getEl('numberError').classList.contains('visible') &&
+    pending.getEl('numberError').textContent.includes('13'),
+    errState(pending.getEl('numberError')));
+  check('number long pending-dict: result cleared',
+    pending.getEl('numberResult').innerHTML === '', JSON.stringify(pending.getEl('numberResult').innerHTML));
+
   if (failures.length) {
     console.error('FAIL\n' + failures.join('\n'));
     process.exit(1);
@@ -215,3 +270,8 @@ def test_empty_submit_behaviour(tmp_path):
         timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    # #101 UX: the demo hint itself states the limit up front, so visitors
+    # learn it before submitting (index.html #numberHint).
+    hint = (ROOT / "index.html").read_text(encoding="utf-8").split(
+        'id="numberHint"')[1].split("</p>")[0]
+    assert "13" in hint, hint

@@ -5,8 +5,15 @@ Module provides Wordifier with main functionality:
     convert wordified number to phone number
 """
 from algorithm.dictionary import Dictionary
-from utils.utils import find_number_to_character_mapping, string_to_number, \
-     remove_non_alpha_numeric
+from utils.utils import ensure_str_type, find_number_to_character_mapping, \
+     string_to_number, remove_non_alpha_numeric
+
+# Maximum cleaned length accepted by number_to_words/all_wordifications.
+# find_all_combinations materialises 3^n-4^n strings, so unbounded input
+# hangs/OOMs; 13 allows the longest test-corpus numbers (e.g. 13-digit
+# 7246837468468, ~1s) while failing fast beyond it. words_to_number is
+# linear and intentionally unbounded.
+MAX_NUMBER_LENGTH = 13
 
 class Wordifier:
     """
@@ -22,6 +29,10 @@ class Wordifier:
         if len(number_query) < 3:
             raise ValueError(
                 "Number must clean to at least 3 characters to wordify.")
+        if len(number_query) > MAX_NUMBER_LENGTH:
+            raise ValueError(
+                f"Number must clean to at most {MAX_NUMBER_LENGTH} "
+                "characters to wordify.")
         number_query = number_query[2:]
         if "0" in number_query or "1" in number_query:
             raise ValueError(
@@ -32,6 +43,7 @@ class Wordifier:
         """
         Returns All wordification
         """
+        ensure_str_type(number, "number")
         query = remove_non_alpha_numeric(number)
         self._is_valid_query(query)
         result = []
@@ -49,6 +61,7 @@ class Wordifier:
         """
         converts wordified phone number into numeric phone number
         """
+        ensure_str_type(query_string, "query_string")
         if not query_string:
             raise ValueError("Cannot convert an empty string to a number.")
         return string_to_number(query_string)
@@ -57,6 +70,7 @@ class Wordifier:
         """
         Return word with biggest match
         """
+        ensure_str_type(number, "number")
         query = remove_non_alpha_numeric(number)
         result = ""
         last_word = ""

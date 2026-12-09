@@ -19,10 +19,32 @@ Main 3 functionalities are:
   
       takes a string representing phone number and returns a list of all wordified numbers.
 
-## Test
-```python
-pytest
+## Local setup and runbook
+
+Run every command below from the repository root: the code loads
+`data/...` files by relative path, so pytest and `run_code.py` only
+work from there.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pytest
+.venv/bin/python run_code.py
+python3 -m http.server --bind 127.0.0.1 8001
 ```
+
+- `pip install -r requirements.txt` installs the pinned test
+  dependency (pytest); the library itself uses only the standard library.
+- `.venv/bin/pytest` from the repo root should pass (expect 40 passed
+  or more as tests are added; 60 passed when this runbook was verified).
+- `.venv/bin/python run_code.py` prints `9878SCHOOL`, `9878724665`, and
+  `['98STRAIN65', '987TRAIN65', '9878SCHOOL']`.
+- To try the demo, open <http://127.0.0.1:8001/> and stop the server
+  with Ctrl-C when done.
+
+Opening `index.html` via `file://` does not work: the demo fetches
+`data/words.json`, which browsers block on `file://` pages. Serve it
+over http as above, or use the live demo linked at the top of this file.
 
 ## Usage
 
@@ -47,7 +69,7 @@ All wordification for Number:  9878724665
 ['98STRAIN65', '987TRAIN65', '9878SCHOOL'] 
 ```
 ## Assumptions:
-- The number contains 9 to 12 digit
+- The cleaned number contains 3 to 13 characters (typical phone numbers are 9 to 12 digits). Inputs longer than 13 characters (`MAX_NUMBER_LENGTH` in `algorithm/wordifier.py`) raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The number can't have 0 and 1 digit except for the initial two positions
 - Initial two numbers are not used for wordification
 - Dictionary may contain duplicate words

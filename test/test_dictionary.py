@@ -57,6 +57,6 @@ class TestDictionary:
         """
         dictionary_obj = Dictionary()
         dictionary_obj.add_to_dictionary_from_txt("data/google_10000_medium.txt")
-        assert len(dictionary_obj) != 0
+        assert len(dictionary_obj) == 5459
 # TO DO: Add more test cases
  

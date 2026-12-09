@@ -1,8 +1,10 @@
 """
 Test the wordifier methods
 """
+import time
+
 import pytest
-from algorithm.wordifier import Wordifier
+from algorithm.wordifier import MAX_NUMBER_LENGTH, Wordifier
 
 @pytest.fixture
 def ready_wordifier():
@@ -153,3 +155,90 @@ class TestWordifier:
         """
         with pytest.raises(ValueError):
             Wordifier.find_all_combinations("")
+
+    @staticmethod
+    def test_max_length_at_limit_input_works(ready_wordifier):
+        """
+        At-limit cleaned input (13 chars, the longest existing
+        corpus length) still wordifies; over-limit punctuation
+        that cleans to the limit also works (#73 criterion 2).
+        """
+        assert MAX_NUMBER_LENGTH == 13
+        at_limit = "7246837468468"
+        assert len(at_limit) == MAX_NUMBER_LENGTH
+        response = ready_wordifier.number_to_words(at_limit)
+        assert response
+        assert ready_wordifier.words_to_number(response) == at_limit
+
+    @staticmethod
+    def test_max_length_over_limit_raises_quickly(ready_wordifier):
+        """
+        Cleaned input over MAX_NUMBER_LENGTH raises ValueError
+        stating the limit, in well under a second, for both
+        methods (#73 criteria 1-2), coherent with the <3 guard
+        from #70 in the same _is_valid_query check.
+        """
+        over_limit = [
+            "9" * 100,
+            "2" * (MAX_NUMBER_LENGTH + 1),
+            "9" * 7 + "-" + "9" * 7,
+        ]
+        for bad in over_limit:
+            start = time.monotonic()
+            with pytest.raises(ValueError,
+                               match=str(MAX_NUMBER_LENGTH)):
+                ready_wordifier.number_to_words(bad)
+            with pytest.raises(ValueError,
+                               match=str(MAX_NUMBER_LENGTH)):
+                ready_wordifier.all_wordifications(bad)
+            assert time.monotonic() - start < 1.0
+
+    @staticmethod
+    def test_wordifier_all_wordification_9878724665_exact(ready_wordifier):
+        """
+        Exact list for 9878724665 (issue #62 criterion 2): guards
+        against additions/removals/reordering that len>=1 would miss.
+        The 38SOFTWARE membership assertion above is kept unchanged.
+        number_to_words also picks 9878SCHOOL: TRAIN (shorter than
+        STRAIN) is skipped and SCHOOL wins the length tie with
+        STRAIN, covering the shorter-word branch in wordifier.py.
+        """
+        assert ready_wordifier.all_wordifications("9878724665") == [
+            "98STRAIN65", "987TRAIN65", "9878SCHOOL",
+        ]
+        assert ready_wordifier.number_to_words("9878724665") == "9878SCHOOL"
+
+    @staticmethod
+    def test_non_string_inputs_raise_type_error(ready_wordifier):
+        """
+        Non-str inputs raise TypeError naming str (#71 criterion 1),
+        before any re/file work. Type checks run before the #70/#73
+        ValueError checks, so None is TypeError (not the #70 empty
+        ValueError) while '' stays ValueError there; str inputs are
+        unchanged (covered throughout this class).
+        """
+        for bad in (None, 123, [9], b"9878724665"):
+            with pytest.raises(TypeError, match="must be str"):
+                ready_wordifier.number_to_words(bad)
+            with pytest.raises(TypeError, match="must be str"):
+                ready_wordifier.all_wordifications(bad)
+            with pytest.raises(TypeError, match="must be str"):
+                ready_wordifier.words_to_number(bad)
+        with pytest.raises(ValueError):
+            ready_wordifier.words_to_number("")
+
+    @staticmethod
+    def test_add_single_word_to_dictionary_pizza_round_trip():
+        """
+        add_single_word_to_dictionary("pizza") makes 5574992
+        wordify to 55PIZZA and back (issue #62 criterion 3);
+        covers the add_single_word_to_dictionary body in
+        algorithm/wordifier.py (uncovered line per #60/#62).
+        """
+        wordifier = Wordifier()
+        wordifier.add_single_word_to_dictionary("pizza")
+        assert wordifier.number_to_words("5574992") == "55PIZZA"
+        assert wordifier.all_wordifications("5574992") == ["55PIZZA"]
+        assert wordifier.words_to_number("55PIZZA") == "5574992"
+        assert wordifier.words_to_number(
+            wordifier.number_to_words("5574992")) == "5574992"
