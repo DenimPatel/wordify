@@ -1,6 +1,8 @@
 """
 To test the Trie data structure and its methods
 """
+import pytest
+
 from algorithm.trie import TrieNode, Trie
 
 class TestTrieNode:
@@ -141,3 +143,39 @@ class TestTrieDS:
         trie_ds.insert(insert_element1)
         trie_ds.insert(insert_element2)
         assert trie_ds.search_multi_words(insert_element1 + insert_element2) is True
+
+    @staticmethod
+    def test_trie_insert_backtick_raises_and_leaves_trie_unchanged():
+        """
+        '`' (ord-96 -> index -1) must not alias 'z' (issue #68):
+        insert raises ValueError before touching children.
+        """
+        trie_ds = Trie()
+        with pytest.raises(ValueError):
+            trie_ds.insert("`")
+        assert trie_ds.search("z") is False
+        assert all(child is None for child in trie_ds.root.children)
+        assert trie_ds.root.is_end_of_the_word is False
+
+    @staticmethod
+    def test_trie_search_backtick_raises():
+        """
+        Searching for '`' raises ValueError instead of matching 'z' (#68).
+        """
+        trie_ds = Trie()
+        trie_ds.insert("z")
+        with pytest.raises(ValueError):
+            trie_ds.search("`")
+        assert trie_ds.search("z") is True
+
+    @staticmethod
+    def test_trie_insert_mixed_az_backtick_raises_unchanged():
+        """
+        'az`' is rejected wholesale: no partial 'a'/'z' nodes are left (#68).
+        """
+        trie_ds = Trie()
+        with pytest.raises(ValueError):
+            trie_ds.insert("az`")
+        assert trie_ds.search("az") is False
+        assert trie_ds.search("a") is False
+        assert all(child is None for child in trie_ds.root.children)
