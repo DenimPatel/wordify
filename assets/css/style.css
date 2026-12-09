@@ -46,6 +46,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{
 }
 .skip-link:focus{top:16px;}
 .skip-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+/* Visually hidden but available to assistive tech (#93 text alternative). */
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 /* Skip target is a container, not interactive: drop the UA section outline. */
 #demo:focus-visible{outline-style:none;}
 img{max-width:100%;display:block;}

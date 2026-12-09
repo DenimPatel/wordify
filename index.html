@@ -139,7 +139,7 @@
         <h3>Watch the Trie search for a word</h3>
         <p>The dictionary is stored as a Trie — a tree where every step down spells one more letter. A word is "found" when a search ends exactly on a node marked as a word's end.</p>
       </div>
-      <div class="trie-demo-body">
+      <div class="trie-demo-body" aria-describedby="trieDescription">
         <svg class="trie-svg" viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <g class="trie-edges">
             <line class="trie-edge" id="edge-root-c" x1="30" y1="150" x2="110" y2="150"/>
@@ -163,10 +163,11 @@
             <g class="trie-node word-end" id="node-g"><circle r="16" cx="270" cy="240"/><text x="270" y="245">G</text></g>
           </g>
         </svg>
+        <p class="visually-hidden" id="trieDescription">Trie diagram: the root branches to C-A-R (CAR, then CARD via R-D, and CAT via C-A-T) and to D-O-G. Word-end nodes are CAR, CARD, CAT and DOG. Search results in the animation: CAR found, CARD found, CARS not found, CAT found, DOG found.</p>
         <div class="trie-demo-status">
           <span class="trie-query-label">Searching for</span>
           <span class="trie-query" id="trieQuery">CAR</span>
-          <span class="trie-result" id="trieResult"></span>
+          <span class="trie-result" id="trieResult" role="status" aria-live="polite"></span>
         </div>
       </div>
     </div>
