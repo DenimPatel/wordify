@@ -235,6 +235,46 @@ class TestWordifier:
             ready_wordifier.words_to_number("")
 
     @staticmethod
+    def test_non_digit_inputs_raise_value_error_mentioning_digits(ready_wordifier):
+        """
+        Cleaned inputs with any non-ASCII-digit char raise ValueError
+        mentioning digits in both methods (#113): no raw TypeError from
+        a None mapping and no silent ''/[] (including 3-char 'abc').
+        Unicode digits must not pass str.isdigit()-style checks.
+        """
+        bad_inputs = (
+            "abcdefgh", "HELLO24", "987872466X", "987_872_4665",
+            "²³4567", "٩٨٧٨٧٢٤٦٦٥", "９８７８７２４６６５", "abc",
+        )
+        for bad in bad_inputs:
+            with pytest.raises(ValueError, match="digits"):
+                ready_wordifier.number_to_words(bad)
+            with pytest.raises(ValueError, match="digits"):
+                ready_wordifier.all_wordifications(bad)
+
+    @staticmethod
+    def test_punctuated_valid_number_unchanged(ready_wordifier):
+        """
+        Punctuation stripped by cleaning still wordifies exactly as
+        the unpunctuated number (#113 criterion 3).
+        """
+        assert ready_wordifier.number_to_words("(987) 872-4665") == \
+            "9878SCHOOL"
+        assert ready_wordifier.all_wordifications("(987) 872-4665") == [
+            "98STRAIN65", "987TRAIN65", "9878SCHOOL",
+        ]
+
+    @staticmethod
+    def test_find_all_combinations_non_digit_raises_value_error():
+        """
+        Direct find_all_combinations calls raise ValueError mentioning
+        digits instead of leaking TypeError on a None mapping (#113).
+        """
+        for bad in ("ab", "80", "8X", "X"):
+            with pytest.raises(ValueError, match="digits"):
+                Wordifier.find_all_combinations(bad)
+
+    @staticmethod
     def test_add_single_word_to_dictionary_pizza_round_trip():
         """
         add_single_word_to_dictionary("pizza") makes 5574992

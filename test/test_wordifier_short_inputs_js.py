@@ -42,7 +42,7 @@ const t = new Trie();
 ['school', 'train', 'strain', 'pizza'].forEach(w => t.insert(w));
 const w = new Wordifier(t);
 globalThis.__out.results = {};
-const badInputs = ['', '1', '12', 'ab', '---', 'abcdefgh', '987872466X', '987_872_4665', 'café', '９８７８７２４６６５', '987872466é'];
+const badInputs = ['', '1', '12', 'ab', '---', 'abcdefgh', 'HELLO24', 'abc', '987872466X', '987_872_4665', 'café', '²³4567', '٩٨٧٨٧٢٤٦٦٥', '９８７８７２４６６５', '987872466é'];
 for (const bad of badInputs) {
   globalThis.__out.results['numberToWords:' + bad] = attempt(() => w.numberToWords(bad));
   globalThis.__out.results['allWordifications:' + bad] = attempt(() => w.allWordifications(bad));
@@ -63,7 +63,7 @@ vm.runInContext(probe, ctx);
 const results = ctx.__out.results;
 const failures = [];
 function check(name, cond, detail) { if (!cond) failures.push(name + ' -- ' + detail); }
-const badInputs = ['', '1', '12', 'ab', '---', 'abcdefgh', '987872466X', '987_872_4665', 'café', '９８７８７２４６６５', '987872466é'];
+const badInputs = ['', '1', '12', 'ab', '---', 'abcdefgh', 'HELLO24', 'abc', '987872466X', '987_872_4665', 'café', '²³4567', '٩٨٧٨٧٢٤٦٦٥', '９８７８７２４６６５', '987872466é'];
 for (const bad of badInputs) {
   check('numberToWords ' + JSON.stringify(bad) + ' raises WordifierError',
     results['numberToWords:' + bad].startsWith('WordifierError:'), results['numberToWords:' + bad]);
