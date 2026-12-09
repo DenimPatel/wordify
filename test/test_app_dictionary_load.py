@@ -49,11 +49,15 @@ class El {
     this.classList = {
       add: (...c) => c.forEach(x => cls.add(x)),
       remove: (...c) => c.forEach(x => cls.delete(x)),
-      toggle: (c) => { cls.has(c) ? cls.delete(c) : cls.add(c); },
+      toggle: (c, force) => { if (force === true) cls.add(c); else if (force === false) cls.delete(c); else cls.has(c) ? cls.delete(c) : cls.add(c); },
       contains: (c) => cls.has(c),
     };
   }
   addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+  setAttribute(k, v) { (this.attrs = this.attrs || {})[k] = String(v); }
+  getAttribute(k) { return this.attrs && k in this.attrs ? this.attrs[k] : null; }
+  contains(other) { return other === this; }
+  focus() {}
   querySelectorAll() { return []; }
   querySelector() { return null; }
   closest() { return null; }
@@ -67,6 +71,7 @@ function makeContext(fetchImpl) {
   const ctx = {
     document: {
       getElementById: getEl,
+      addEventListener: () => {},
       querySelectorAll: () => [],
       querySelector: () => null,
       createElement: () => new El('div'),
