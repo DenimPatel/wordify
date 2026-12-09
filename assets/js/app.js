@@ -178,9 +178,12 @@ numberForm.addEventListener('submit', async (e) => {
     if (best) {
       html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div>`;
     }
-    if (unique.length > 0) {
-      html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${unique.length})</div>`;
-      html += `<div class="all-results">${unique.map(w => `<span class="chip">${escapeHtml(w)}</span>`).join('')}</div>`;
+    // Best match is shown once above (#80): exclude it from All so
+    // the All count equals the number of chips rendered.
+    const others = best ? unique.filter(w => w !== best) : unique;
+    if (others.length > 0) {
+      html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
+      html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span>`).join('')}</div>`;
     }
     numberResult.innerHTML = html;
   } catch (err) {

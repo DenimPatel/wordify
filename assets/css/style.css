@@ -180,6 +180,8 @@ nav.links a:hover::after{width:100%;}
 .demo-error{color:#B3432B;font-size:13.5px;font-weight:600;margin-top:12px;display:none;}
 .demo-error.visible{display:block;}
 .demo-result{margin-top:26px;padding-top:26px;border-top:1px solid var(--line);}
+/* Empty until first submit (or cleared): no border/empty gap (#80). */
+.demo-result:empty{display:none;}
 .demo-result-empty{color:var(--muted);font-size:14.5px;}
 .best-match{
   display:inline-flex;align-items:center;gap:12px;background:var(--accent-tint);color:var(--accent-ink);
