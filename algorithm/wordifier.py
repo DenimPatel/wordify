@@ -4,8 +4,11 @@ Module provides Wordifier with main functionality:
     all possible wordification of given phone number
     convert wordified number to phone number
 """
+from pathlib import Path
+
 from algorithm.dictionary import Dictionary
-from utils.utils import ensure_str_type, find_number_to_character_mapping, \
+from utils.utils import bundled_data_path, ensure_str_type, \
+     find_number_to_character_mapping, \
      string_to_number, remove_non_alpha_numeric
 
 # Maximum cleaned length accepted by number_to_words/all_wordifications.
@@ -97,8 +100,27 @@ class Wordifier:
     def add_words_to_dictionary(self, filename):
         """
         Add words from file in the dictionary
+
+        A missing path whose basename is the bundled dictionary
+        falls back to the packaged copy (#112), so the documented
+        relative ``data/google_10000_medium.txt`` path also works
+        installed / from any cwd; other missing paths re-raise.
         """
-        self.dictionary.add_to_dictionary_from_txt(filename)
+        try:
+            self.dictionary.add_to_dictionary_from_txt(filename)
+        except FileNotFoundError:
+            bundled = bundled_data_path("google_10000_medium.txt")
+            if Path(filename).name != bundled.name or not bundled.is_file():
+                raise
+            self.dictionary.add_to_dictionary_from_txt(str(bundled))
+
+    def load_bundled_dictionary(self):
+        """
+        Load the dictionary txt shipped as package data (#112),
+        without any checkout/cwd-relative path.
+        """
+        self.add_words_to_dictionary(
+            str(bundled_data_path("google_10000_medium.txt")))
 
     def add_single_word_to_dictionary(self, word):
         """

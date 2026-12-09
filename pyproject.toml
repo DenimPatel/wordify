@@ -19,4 +19,11 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["algorithm", "utils"]
+packages = ["algorithm", "utils", "data"]
+
+[tool.setuptools.package-data]
+data = [
+    "char_number_correspodence.txt",
+    "google_10000_medium.txt",
+    "words.json",
+]

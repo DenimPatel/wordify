@@ -3,13 +3,26 @@
 utility function to perform string manipulation/conversion/modification
 """
 import re
+from importlib.resources import files as _resource_files
 from pathlib import Path
 
-_MAPPING_FILE = (
-    Path(__file__).resolve().parent.parent
-    / "data"
-    / "char_number_correspodence.txt"
-)
+def bundled_data_path(filename):
+    """
+    Return the path of a data file shipped with the installed
+    package (#112): the ``data`` package via importlib.resources
+    when present, else the sibling ``data/`` directory next to
+    this package (checkout layout, identical relative position).
+    Works from any cwd in both layouts.
+    """
+    try:
+        packaged = _resource_files("data") / filename
+    except (ImportError, AttributeError, TypeError, ValueError):
+        packaged = None
+    if packaged is not None and packaged.is_file():
+        return Path(str(packaged))
+    return Path(__file__).resolve().parent.parent / "data" / filename
+
+_MAPPING_FILE = bundled_data_path("char_number_correspodence.txt")
 
 def ensure_str_type(value, name):
     """
