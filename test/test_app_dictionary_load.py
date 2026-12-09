@@ -1,0 +1,167 @@
+"""Dictionary-load behaviour for the web demo (assets/js/app.js).
+
+No JS test runner exists in this repo, so this runs the real
+trie.js + wordifier.js + app.js in Node's `vm` with a minimal DOM stub
+and a controllable `fetch`. It covers issue #77: non-OK HTTP status,
+fetch rejection, invalid JSON and non-array/partially-invalid payloads
+must show a visible "dictionary failed to load" error on load (not only
+console.error), while a valid payload keeps working
+(9878724665 -> 9878SCHOOL), including submit-while-loading.
+"""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+HARNESS = r"""
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const repo = process.argv[2];
+const trieSrc = fs.readFileSync(path.join(repo, 'assets/js/trie.js'), 'utf8');
+const wordifierSrc = fs.readFileSync(path.join(repo, 'assets/js/wordifier.js'), 'utf8');
+const appSrc = fs.readFileSync(path.join(repo, 'assets/js/app.js'), 'utf8');
+
+class El {
+  constructor(id) {
+    this.id = id;
+    this.listeners = {};
+    this._cls = new Set();
+    this.innerHTML = '';
+    this.value = '';
+    this.dataset = {};
+    this.style = {};
+    // Mimic real DOM: setting textContent updates innerHTML (escapeHtml relies on it).
+    let _text = '';
+    Object.defineProperty(this, 'textContent', {
+      get: () => _text,
+      set: (v) => {
+        _text = String(v);
+        this.innerHTML = _text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      },
+    });
+    const cls = this._cls;
+    this.classList = {
+      add: (...c) => c.forEach(x => cls.add(x)),
+      remove: (...c) => c.forEach(x => cls.delete(x)),
+      toggle: (c) => { cls.has(c) ? cls.delete(c) : cls.add(c); },
+      contains: (c) => cls.has(c),
+    };
+  }
+  addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+  querySelectorAll() { return []; }
+  querySelector() { return null; }
+  closest() { return null; }
+  dispatchEvent() { return true; }
+  requestSubmit() {}
+}
+
+function makeContext(fetchImpl) {
+  const byId = new Map();
+  const getEl = (id) => { if (!byId.has(id)) byId.set(id, new El(id)); return byId.get(id); };
+  const ctx = {
+    document: {
+      getElementById: getEl,
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      createElement: () => new El('div'),
+    },
+    window: { matchMedia: () => ({ matches: true }) },
+    console: { error: () => {}, log: () => {}, warn: () => {} },
+    fetch: fetchImpl,
+    setTimeout, clearTimeout,
+    Event: class { constructor(type) { this.type = type; } },
+  };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(trieSrc, ctx);
+  vm.runInContext(wordifierSrc, ctx);
+  vm.runInContext(appSrc + ';globalThis.__ready = dictionaryReady; globalThis.__getWordifier = () => wordifier;', ctx);
+  return { ctx, getEl };
+}
+
+const flush = () => new Promise(r => setTimeout(r, 30));
+const failures = [];
+function check(name, cond, detail) { if (!cond) failures.push(name + ' -- ' + detail); }
+function errState(el) { return 'text=' + JSON.stringify(el.textContent) + ' classes=' + JSON.stringify([...el._cls]); }
+
+async function failureScenario(name, fetchImpl) {
+  const { ctx, getEl } = makeContext(fetchImpl);
+  let uncaught = null;
+  try { await ctx.__ready; } catch (e) { uncaught = e; }
+  await flush();
+  check(name + ': dictionaryReady does not reject', !uncaught, String(uncaught));
+  const numErr = getEl('numberError');
+  const wordsErr = getEl('wordsError');
+  check(name + ': #numberError visible on load',
+    numErr.classList.contains('visible') && /dictionary failed to load/i.test(numErr.textContent), errState(numErr));
+  check(name + ': #wordsError visible on load',
+    wordsErr.classList.contains('visible') && /dictionary failed to load/i.test(wordsErr.textContent), errState(wordsErr));
+}
+
+async function validScenario() {
+  // Slow fetch: submit while loading must await dictionaryReady and succeed.
+  const slowFetch = async () => {
+    await new Promise(r => setTimeout(r, 30));
+    return { ok: true, status: 200, json: async () => ['school', 'train', 'strain'] };
+  };
+  const { ctx, getEl } = makeContext(slowFetch);
+  getEl('numberInput').value = '9878724665';
+  const handler = getEl('numberForm').listeners['submit'][0];
+  check('valid: submit handler registered', typeof handler === 'function', 'no submit listener');
+  if (handler) {
+    await handler({ preventDefault() {} });
+  }
+  await flush();
+  const result = getEl('numberResult');
+  check('valid: 9878724665 -> 9878SCHOOL', result.innerHTML.includes('9878SCHOOL'), result.innerHTML);
+  const numErr = getEl('numberError');
+  check('valid: no load error shown', !numErr.classList.contains('visible'), errState(numErr));
+}
+
+(async () => {
+  await failureScenario('http404', async () => ({
+    ok: false, status: 404,
+    json: async () => { throw new SyntaxError('Unexpected token < in JSON'); },
+  }));
+  await failureScenario('network', async () => { throw new Error('network failure'); });
+  await failureScenario('invalidJson', async () => ({
+    ok: true, status: 200,
+    json: async () => { throw new SyntaxError('Unexpected end of JSON input'); },
+  }));
+  await failureScenario('objectPayload', async () => ({
+    ok: true, status: 200, json: async () => ({}),
+  }));
+  await failureScenario('partiallyInvalid', async () => ({
+    ok: true, status: 200, json: async () => ['school', 42, null],
+  }));
+  await failureScenario('emptyArray', async () => ({
+    ok: true, status: 200, json: async () => [],
+  }));
+  await validScenario();
+
+  if (failures.length) {
+    console.error('FAIL\n' + failures.join('\n'));
+    process.exit(1);
+  }
+  console.log('PASS all dictionary-load scenarios');
+})().catch((e) => { console.error('HARNESS ERROR', e); process.exit(2); });
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not available")
+def test_dictionary_load_behaviour(tmp_path):
+    script = tmp_path / "harness.js"
+    script.write_text(HARNESS)
+    result = subprocess.run(
+        ["node", str(script), str(ROOT)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
