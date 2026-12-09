@@ -192,3 +192,34 @@ class TestWordifier:
                                match=str(MAX_NUMBER_LENGTH)):
                 ready_wordifier.all_wordifications(bad)
             assert time.monotonic() - start < 1.0
+
+    @staticmethod
+    def test_wordifier_all_wordification_9878724665_exact(ready_wordifier):
+        """
+        Exact list for 9878724665 (issue #62 criterion 2): guards
+        against additions/removals/reordering that len>=1 would miss.
+        The 38SOFTWARE membership assertion above is kept unchanged.
+        number_to_words also picks 9878SCHOOL: TRAIN (shorter than
+        STRAIN) is skipped and SCHOOL wins the length tie with
+        STRAIN, covering the shorter-word branch in wordifier.py.
+        """
+        assert ready_wordifier.all_wordifications("9878724665") == [
+            "98STRAIN65", "987TRAIN65", "9878SCHOOL",
+        ]
+        assert ready_wordifier.number_to_words("9878724665") == "9878SCHOOL"
+
+    @staticmethod
+    def test_add_single_word_to_dictionary_pizza_round_trip():
+        """
+        add_single_word_to_dictionary("pizza") makes 5574992
+        wordify to 55PIZZA and back (issue #62 criterion 3);
+        covers the add_single_word_to_dictionary body in
+        algorithm/wordifier.py (uncovered line per #60/#62).
+        """
+        wordifier = Wordifier()
+        wordifier.add_single_word_to_dictionary("pizza")
+        assert wordifier.number_to_words("5574992") == "55PIZZA"
+        assert wordifier.all_wordifications("5574992") == ["55PIZZA"]
+        assert wordifier.words_to_number("55PIZZA") == "5574992"
+        assert wordifier.words_to_number(
+            wordifier.number_to_words("5574992")) == "5574992"
