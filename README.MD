@@ -7,16 +7,16 @@
 
 Main 3 functionalities are:
 
-- number_to_words()
-    
+- Wordifier().number_to_words(number)
+
       takes a string representing phone number and returns wordified string.
 
-- words_to_numbers()
-   
+- Wordifier.words_to_number(query_string)
+
       takes wordified string and returns phone number.
 
-- all_wordifications()
-  
+- Wordifier().all_wordifications(number)
+
       takes a string representing phone number and returns a list of all wordified numbers.
 
 ## Local setup and runbook
@@ -71,12 +71,16 @@ wordifier = Wordifier()
 wordifier.add_words_to_dictionary("data/google_10000_medium.txt")
 number = "9878724665"
 wordified_number = "9878SCHOOL"
-response = wordifier.words_to_number(wordified_number) # returns phone number 
+response = Wordifier.words_to_number(wordified_number) # returns phone number
+print("Words to number: Query: ", wordified_number, "Response: ", response, "\n")
 response = wordifier.number_to_words(number) # returns wordified number
-response = wordifier.all_wordifications(number) # returns list of woridifed number
+print("Number to words: Query: ", number, "Response: ", response, "\n")
+response = wordifier.all_wordifications(number) # returns list of wordified numbers
+print("All wordification for Number: ", number)
+print(response, "\n")
 ```
 #### Output:
-```python
+```
 Words to number: Query:  9878SCHOOL Response:  9878724665 
 
 Number to words: Query:  9878724665 Response:  9878SCHOOL 
