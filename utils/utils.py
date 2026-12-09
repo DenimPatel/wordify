@@ -78,6 +78,11 @@ def read_string_to_number_mapping():
 def remove_non_alpha_numeric(input_string):
     """
     return string by removing non alpha numric characters from it
+
+    Policy (#139, both ports): re \\W strips punctuation/whitespace
+    including non-ASCII (en-dash, NBSP, fullwidth hyphen, ZWSP),
+    while unicode letters/digits and '_' are kept here and rejected
+    later by the digits-only validation (#113).
     """
     ensure_str_type(input_string, "input_string")
     return re.sub(r'\W+', '', input_string)

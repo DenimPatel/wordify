@@ -148,8 +148,10 @@ numberForm.addEventListener('submit', async (e) => {
   try {
     cleaned = removeNonAlphaNumeric(value);
   } catch (_) {
-    // Non-ASCII etc.: leave cleaned empty so the Wordifier path below
-    // reports its digits-only error instead of a misleading length one.
+    // Unexpected (e.g. non-string): leave cleaned empty so the
+    // Wordifier path below reports its digits-only error instead of
+    // a misleading length one. Non-ASCII punctuation/whitespace is
+    // stripped by the cleaner (#139), not rejected here.
   }
   if (cleaned.length > MAX_NUMBER_LENGTH) {
     numberResult.innerHTML = '';

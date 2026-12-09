@@ -83,6 +83,23 @@ assert.strictEqual(Wordifier.wordsToNumber('55PIZZA'), '5574992');
 assert.strictEqual(wordifier.numberToWords('5574992'), '55PIZZA');
 // Punctuation is stripped before validation, as in Python (#113).
 assert.strictEqual(wordifier.numberToWords('(987) 872-4665'), '9878SCHOOL');
+// #139: non-ASCII punctuation/whitespace that Python's \W strips
+// (en-dash, em-dash+NBSP, fullwidth hyphen, zero-width space) is
+// stripped here too, not blanket-rejected; kept-class inputs below
+// (#113) still raise.
+for (const formatted of [
+  '987\u2013872\u20134665',
+  '(987)\u2014\u00a0872\u20144665',
+  '987\uff0d872\uff0d4665',
+  '987\u200b872\u200b4665',
+]) {
+  assert.strictEqual(wordifier.numberToWords(formatted), '9878SCHOOL', formatted);
+  assert.deepStrictEqual(fromVm(wordifier.allWordifications(formatted)), [
+    '98STRAIN65',
+    '987TRAIN65',
+    '9878SCHOOL',
+  ], formatted);
+}
 // At-limit boundary (#73): the 13-digit corpus number still wordifies.
 assert.strictEqual(wordifier.numberToWords('7246837468468'), '72INTERIM8468');
 
