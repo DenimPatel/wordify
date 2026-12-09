@@ -57,6 +57,7 @@ demoTabs.forEach(tab => {
 // wordifier setup
 let wordifier = null;
 const DICTIONARY_LOAD_ERROR = 'Dictionary failed to load. Please refresh and try again.';
+const NUMBER_INPUT_ERROR = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
 const dictionaryReady = fetch('data/words.json')
   .then(res => {
     if (!res.ok) {
@@ -127,7 +128,12 @@ numberForm.addEventListener('submit', async (e) => {
     }
     numberResult.innerHTML = html;
   } catch (err) {
-    showError(numberError, err.message || 'Enter a valid phone number (digits after the first two cannot include 0 or 1).');
+    if (err instanceof WordifierError) {
+      showError(numberError, err.message || NUMBER_INPUT_ERROR);
+    } else {
+      console.error(err);
+      showError(numberError, NUMBER_INPUT_ERROR);
+    }
     numberResult.innerHTML = '';
   }
 });

@@ -6,6 +6,10 @@ policy: number inputs cleaning to <3 chars raise WordifierError for
 numberToWords/allWordifications, wordsToNumber('') raises
 WordifierError, a legitimate no-match still returns ''/[], and
 findAllCombinations('') raises WordifierError (never silent).
+Also covers #74: non-digit number inputs (letters, '_', non-ASCII)
+raise a user-safe WordifierError with digits-only guidance — never a
+raw TypeError such as 'ans is not iterable' — while the specific
+0/1-after-prefix WordifierError message is preserved verbatim.
 """
 
 import shutil
@@ -38,13 +42,18 @@ const t = new Trie();
 ['school', 'train', 'strain', 'pizza'].forEach(w => t.insert(w));
 const w = new Wordifier(t);
 globalThis.__out.results = {};
-for (const bad of ['', '1', '12', 'ab', '---']) {
+const badInputs = ['', '1', '12', 'ab', '---', 'abcdefgh', '987872466X', '987_872_4665', 'café', '９８７８７２４６６５', '987872466é'];
+for (const bad of badInputs) {
   globalThis.__out.results['numberToWords:' + bad] = attempt(() => w.numberToWords(bad));
   globalThis.__out.results['allWordifications:' + bad] = attempt(() => w.allWordifications(bad));
 }
 globalThis.__out.results['wordsToNumber:empty'] = attempt(() => Wordifier.wordsToNumber(''));
 globalThis.__out.results['wordsToNumber:A'] = attempt(() => Wordifier.wordsToNumber('A'));
 globalThis.__out.results['findAllCombinations:empty'] = attempt(() => findAllCombinations(''));
+for (const bad of ['ab', '80', '8X', 'X']) {
+  globalThis.__out.results['findAllCombinations:' + bad] = attempt(() => findAllCombinations(bad));
+}
+globalThis.__out.results['numberToWords:zeroOne'] = attempt(() => w.numberToWords('9871054665'));
 globalThis.__out.results['numberToWords:2222'] = attempt(() => w.numberToWords('2222'));
 globalThis.__out.results['allWordifications:2222'] = attempt(() => w.allWordifications('2222'));
 globalThis.__out.results['numberToWords:valid'] = attempt(() => w.numberToWords('9878724665'));
@@ -54,11 +63,26 @@ vm.runInContext(probe, ctx);
 const results = ctx.__out.results;
 const failures = [];
 function check(name, cond, detail) { if (!cond) failures.push(name + ' -- ' + detail); }
-for (const bad of ['', '1', '12', 'ab', '---']) {
+const badInputs = ['', '1', '12', 'ab', '---', 'abcdefgh', '987872466X', '987_872_4665', 'café', '９８７８７２４６６５', '987872466é'];
+for (const bad of badInputs) {
   check('numberToWords ' + JSON.stringify(bad) + ' raises WordifierError',
     results['numberToWords:' + bad].startsWith('WordifierError:'), results['numberToWords:' + bad]);
   check('allWordifications ' + JSON.stringify(bad) + ' raises WordifierError',
     results['allWordifications:' + bad].startsWith('WordifierError:'), results['allWordifications:' + bad]);
+  check('no raw TypeError leak for ' + JSON.stringify(bad),
+    !results['numberToWords:' + bad].includes('iterable') && !results['allWordifications:' + bad].includes('iterable'),
+    results['numberToWords:' + bad] + ' / ' + results['allWordifications:' + bad]);
+}
+check('letters show digits-only guidance',
+  results['numberToWords:abcdefgh'].includes('digits only'), results['numberToWords:abcdefgh']);
+check('0/1-after-prefix message preserved',
+  results['numberToWords:zeroOne'] === 'WordifierError: Digits after the first two cannot contain 0 or 1.',
+  results['numberToWords:zeroOne']);
+for (const bad of ['ab', '80', '8X', 'X']) {
+  check('findAllCombinations ' + JSON.stringify(bad) + ' raises WordifierError without iterable leak',
+    results['findAllCombinations:' + bad].startsWith('WordifierError:') &&
+    !results['findAllCombinations:' + bad].includes('iterable'),
+    results['findAllCombinations:' + bad]);
 }
 check('wordsToNumber empty raises WordifierError',
   results['wordsToNumber:empty'].startsWith('WordifierError:'), results['wordsToNumber:empty']);

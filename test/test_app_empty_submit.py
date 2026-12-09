@@ -127,6 +127,37 @@ async function submit(getEl, formId, inputId, value) {
     !getEl('numberError').classList.contains('visible') && getEl('numberError').textContent === '',
     errState(getEl('numberError')));
 
+  // Invalid number submits (#74): friendly digits guidance, no raw
+  // JS internals in the error text, and the result area is cleared.
+  for (const bad of ['abcdefgh', '987872466X', '987_872_4665', 'café']) {
+    await submit(getEl, 'numberForm', 'numberInput', bad);
+    check('number invalid ' + bad + ': result cleared',
+      getEl('numberResult').innerHTML === '', JSON.stringify(getEl('numberResult').innerHTML));
+    check('number invalid ' + bad + ': digits guidance without iterable leak',
+      getEl('numberError').classList.contains('visible') &&
+      getEl('numberError').textContent.includes('digits only') &&
+      !getEl('numberError').textContent.includes('iterable'),
+      errState(getEl('numberError')));
+  }
+
+  // 0/1 after the prefix keeps its specific user-safe message (#74.2).
+  await submit(getEl, 'numberForm', 'numberInput', '9871054665');
+  check('number 0/1: result cleared',
+    getEl('numberResult').innerHTML === '', JSON.stringify(getEl('numberResult').innerHTML));
+  check('number 0/1: specific message displayed',
+    getEl('numberError').classList.contains('visible') &&
+    getEl('numberError').textContent.includes('cannot contain 0 or 1') &&
+    !getEl('numberError').textContent.includes('iterable'),
+    errState(getEl('numberError')));
+
+  // Punctuation valid flow unchanged (#74.3).
+  await submit(getEl, 'numberForm', 'numberInput', '(987) 872-4665');
+  check('number punctuation: result shown',
+    getEl('numberResult').innerHTML.includes('9878SCHOOL'), getEl('numberResult').innerHTML);
+  check('number punctuation: error cleared',
+    !getEl('numberError').classList.contains('visible') && getEl('numberError').textContent === '',
+    errState(getEl('numberError')));
+
   // Whitespace-only submit behaves like empty.
   await submit(getEl, 'numberForm', 'numberInput', '   ');
   check('number whitespace: result cleared',
