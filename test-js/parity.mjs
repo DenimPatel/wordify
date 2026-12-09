@@ -1,0 +1,150 @@
+// Node test harness for JS/Python parity fixtures (issue #100).
+//
+// Exact run command (from repo root):
+//   node test-js/parity.mjs
+//
+// No dependencies beyond node:* builtins; no server/browser; completes
+// in a few seconds. assets/js/*.js are classic scripts with no exports,
+// so they are loaded into a vm context (same pattern as the pytest
+// harnesses in test/test_*_js.py), and the trie is built from the real
+// data/words.json, as app.js does. Exits 0 on pass; an uncaught
+// node:assert failure exits non-zero.
+//
+// Scope: the canonical parity fixtures mandated by #100, plus
+// representative error behaviour from #68 (Trie backtick), #70
+// (empty/short inputs), #71 (non-string inputs), #73 (max-length
+// guard) and #113 (non-digit inputs). The exhaustive error matrices
+// still live in the pytest JS harnesses (test/test_wordifier_*_js.py,
+// test/test_trie_js_backtick.py); this file is the standalone,
+// repeatable runner for anyone changing either port.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const ctx = { console };
+ctx.globalThis = ctx;
+vm.createContext(ctx);
+for (const rel of ['assets/js/trie.js', 'assets/js/wordifier.js']) {
+  vm.runInContext(fs.readFileSync(path.join(repoRoot, rel), 'utf8'), ctx, { filename: rel });
+}
+// Class declarations in a vm script do not attach to the global object;
+// capture them explicitly so the outer module can assert on them.
+vm.runInContext('globalThis.__exports = { Trie, Wordifier, WordifierError };', ctx);
+const { Trie, Wordifier, WordifierError } = ctx.__exports;
+
+const words = JSON.parse(fs.readFileSync(path.join(repoRoot, 'data/words.json'), 'utf8'));
+assert.ok(Array.isArray(words) && words.length > 0, 'data/words.json must be a non-empty array');
+const wordSet = new Set(words);
+for (const required of ['school', 'strain', 'train', 'pizza']) {
+  assert.ok(wordSet.has(required), `data/words.json must contain ${required}`);
+}
+const trie = new Trie();
+for (const word of words) {
+  trie.insert(word);
+}
+const wordifier = new Wordifier(trie);
+
+// Arrays returned from the vm context carry the vm realm's prototype,
+// which deepStrictEqual rejects; spread them into host arrays first.
+const fromVm = (arr) => [...arr];
+
+function expectWordifierError(label, fn, pattern) {
+  let err;
+  try {
+    fn();
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err, `${label}: expected WordifierError, but nothing was thrown`);
+  assert.ok(
+    err instanceof WordifierError,
+    `${label}: expected WordifierError, got ${err.constructor.name}: ${err.message}`,
+  );
+  if (pattern) {
+    assert.match(err.message, pattern, `${label}: unexpected message`);
+  }
+}
+
+// Canonical parity fixtures (#100 criterion 1; identical expectations
+// to the Python results in test/test_wordifier.py and run_code.py).
+assert.strictEqual(wordifier.numberToWords('9878724665'), '9878SCHOOL');
+assert.deepStrictEqual(fromVm(wordifier.allWordifications('9878724665')), [
+  '98STRAIN65',
+  '987TRAIN65',
+  '9878SCHOOL',
+]);
+assert.strictEqual(Wordifier.wordsToNumber('55PIZZA'), '5574992');
+assert.strictEqual(wordifier.numberToWords('5574992'), '55PIZZA');
+// Punctuation is stripped before validation, as in Python (#113).
+assert.strictEqual(wordifier.numberToWords('(987) 872-4665'), '9878SCHOOL');
+// At-limit boundary (#73): the 13-digit corpus number still wordifies.
+assert.strictEqual(wordifier.numberToWords('7246837468468'), '72INTERIM8468');
+
+// #68: backtick must not alias 'z' via a '-1' expando child, and a
+// rejected insert leaves the Trie unchanged (no partial children).
+{
+  const t = new Trie();
+  assert.throws(() => t.insert('`'), /Invalid character/);
+  assert.ok(!Object.keys(t.root.children).includes('-1'), "insert('`') created a '-1' child");
+  assert.strictEqual(t.search('z'), false);
+  assert.throws(() => t.search('`'), /Invalid character/);
+  assert.throws(() => t.insert('az`'), /Invalid character/);
+  assert.strictEqual(t.root.children[0], null, "insert('az`') left a partial 'a' child");
+  assert.strictEqual(t.search('az'), false);
+}
+
+// #70: inputs cleaning to <3 chars raise WordifierError (never silent
+// ''/[]); wordsToNumber('') raises; a legitimate no-match still
+// returns ''/[].
+for (const bad of ['', '1', '12', '---']) {
+  expectWordifierError(`numberToWords(${JSON.stringify(bad)})`, () => wordifier.numberToWords(bad));
+  expectWordifierError(`allWordifications(${JSON.stringify(bad)})`, () => wordifier.allWordifications(bad));
+}
+expectWordifierError("wordsToNumber('')", () => Wordifier.wordsToNumber(''), /empty/);
+assert.strictEqual(wordifier.numberToWords('2222'), '');
+assert.deepStrictEqual(fromVm(wordifier.allWordifications('2222')), []);
+
+// #71: non-string inputs raise WordifierError naming the expected
+// string type, for every public entry point.
+for (const bad of [null, undefined, 123, {}, []]) {
+  const label = `${typeof bad}:${String(bad)}`;
+  expectWordifierError(`numberToWords ${label}`, () => wordifier.numberToWords(bad), /must be a string/);
+  expectWordifierError(`allWordifications ${label}`, () => wordifier.allWordifications(bad), /must be a string/);
+  expectWordifierError(`wordsToNumber ${label}`, () => Wordifier.wordsToNumber(bad), /must be a string/);
+}
+
+// #73: cleaned input over MAX_NUMBER_LENGTH (13) fails fast naming
+// the limit; at-limit input is accepted (no match here, so ''/[]).
+for (const bad of ['9'.repeat(100), '2'.repeat(14)]) {
+  expectWordifierError(`numberToWords len=${bad.length}`, () => wordifier.numberToWords(bad), /at most 13/);
+  expectWordifierError(`allWordifications len=${bad.length}`, () => wordifier.allWordifications(bad), /at most 13/);
+}
+assert.strictEqual(wordifier.numberToWords('2'.repeat(13)), '');
+assert.deepStrictEqual(fromVm(wordifier.allWordifications('2'.repeat(13))), []);
+
+// #113: cleaned inputs containing any non-ASCII-digit character raise
+// the digits-only WordifierError (letters, '_', unicode digits/text);
+// 0/1 after the first two digits keeps its specific message.
+const nonDigitInputs = [
+  'abcdefgh',
+  'HELLO24',
+  '987872466X',
+  '987_872_4665',
+  'abc',
+  'café',
+  '²³4567',
+  '٩٨٧٨٧٢٤٦٦٥',
+  '９８７８７２４６６５',
+];
+for (const bad of nonDigitInputs) {
+  expectWordifierError(`numberToWords(${JSON.stringify(bad)})`, () => wordifier.numberToWords(bad), /digits only/);
+  expectWordifierError(`allWordifications(${JSON.stringify(bad)})`, () => wordifier.allWordifications(bad), /digits only/);
+}
+expectWordifierError("numberToWords('9871054665')", () => wordifier.numberToWords('9871054665'), /cannot contain 0 or 1/);
+
+console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);
