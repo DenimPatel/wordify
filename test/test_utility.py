@@ -1,6 +1,8 @@
 """
 test module for basic utility functions
 """
+import pytest
+
 from utils.utils import remove_non_alpha_numeric, \
     string_to_number, \
     find_number_to_character_mapping
@@ -77,6 +79,21 @@ class TestStringToNumber:
         """
         return_val = string_to_number("9XYZ")
         assert return_val == "9999"
+
+class TestNonStringInputs:
+    """
+    Non-str inputs raise TypeError naming str (#71 criterion 1),
+    before any re/file work in the utility helpers.
+    """
+
+    @staticmethod
+    def test_non_string_inputs_raise_type_error():
+        for bad in (None, 123, [9], b"HELLO"):
+            with pytest.raises(TypeError, match="must be str"):
+                string_to_number(bad)
+            with pytest.raises(TypeError, match="must be str"):
+                remove_non_alpha_numeric(bad)
+
 
 class TestNumberToCharacterMapping:
     """

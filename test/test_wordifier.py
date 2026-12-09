@@ -209,6 +209,25 @@ class TestWordifier:
         assert ready_wordifier.number_to_words("9878724665") == "9878SCHOOL"
 
     @staticmethod
+    def test_non_string_inputs_raise_type_error(ready_wordifier):
+        """
+        Non-str inputs raise TypeError naming str (#71 criterion 1),
+        before any re/file work. Type checks run before the #70/#73
+        ValueError checks, so None is TypeError (not the #70 empty
+        ValueError) while '' stays ValueError there; str inputs are
+        unchanged (covered throughout this class).
+        """
+        for bad in (None, 123, [9], b"9878724665"):
+            with pytest.raises(TypeError, match="must be str"):
+                ready_wordifier.number_to_words(bad)
+            with pytest.raises(TypeError, match="must be str"):
+                ready_wordifier.all_wordifications(bad)
+            with pytest.raises(TypeError, match="must be str"):
+                ready_wordifier.words_to_number(bad)
+        with pytest.raises(ValueError):
+            ready_wordifier.words_to_number("")
+
+    @staticmethod
     def test_add_single_word_to_dictionary_pizza_round_trip():
         """
         add_single_word_to_dictionary("pizza") makes 5574992

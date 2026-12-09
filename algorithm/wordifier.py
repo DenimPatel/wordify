@@ -5,8 +5,8 @@ Module provides Wordifier with main functionality:
     convert wordified number to phone number
 """
 from algorithm.dictionary import Dictionary
-from utils.utils import find_number_to_character_mapping, string_to_number, \
-     remove_non_alpha_numeric
+from utils.utils import ensure_str_type, find_number_to_character_mapping, \
+     string_to_number, remove_non_alpha_numeric
 
 # Maximum cleaned length accepted by number_to_words/all_wordifications.
 # find_all_combinations materialises 3^n-4^n strings, so unbounded input
@@ -43,6 +43,7 @@ class Wordifier:
         """
         Returns All wordification
         """
+        ensure_str_type(number, "number")
         query = remove_non_alpha_numeric(number)
         self._is_valid_query(query)
         result = []
@@ -60,6 +61,7 @@ class Wordifier:
         """
         converts wordified phone number into numeric phone number
         """
+        ensure_str_type(query_string, "query_string")
         if not query_string:
             raise ValueError("Cannot convert an empty string to a number.")
         return string_to_number(query_string)
@@ -68,6 +70,7 @@ class Wordifier:
         """
         Return word with biggest match
         """
+        ensure_str_type(number, "number")
         query = remove_non_alpha_numeric(number)
         result = ""
         last_word = ""
