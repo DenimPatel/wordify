@@ -252,7 +252,7 @@ nav.links a:hover::after{width:100%;}
 .trie-node.found circle{fill:var(--accent);stroke:var(--accent-ink);}
 .trie-node.found text{fill:#fff;}
 .trie-node.notfound circle{fill:#F4E2DC;stroke:#B3432B;}
-.trie-node.notfound text{fill:#B3432B;}
+.trie-node.notfound text{fill:#A63E28;}
 .trie-demo-status{
   display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
   font-family:'Manrope',sans-serif;font-size:15px;
@@ -261,7 +261,7 @@ nav.links a:hover::after{width:100%;}
 .trie-query{font-weight:800;color:var(--ink);letter-spacing:0.02em;}
 .trie-result{font-weight:700;font-size:13.5px;padding:5px 12px;border-radius:999px;}
 .trie-result.found{background:var(--accent-tint);color:var(--accent-ink);}
-.trie-result.notfound{background:#F4E2DC;color:#B3432B;}
+.trie-result.notfound{background:#F4E2DC;color:#A63E28;}
 
 /* ---------- Contact / CTA ---------- */
 .contact-box{
