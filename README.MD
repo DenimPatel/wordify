@@ -29,14 +29,23 @@ work from there.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pytest
+.venv/bin/pytest -q --cov=algorithm --cov=utils --cov-branch --cov-fail-under=95
 .venv/bin/python run_code.py
 python3 -m http.server --bind 127.0.0.1 8001
 ```
 
 - `pip install -r requirements.txt` installs the pinned test
-  dependency (pytest); the library itself uses only the standard library.
+  dependencies (pytest and pytest-cov, which pulls in coverage); the
+  library itself uses only the standard library.
 - `.venv/bin/pytest` from the repo root should pass (expect 40 passed
   or more as tests are added; 60 passed when this runbook was verified).
+- The coverage command above is the gate: it measures only `algorithm/`
+  and `utils/` with branch coverage (configured in `.coveragerc`,
+  `fail_under = 95`) and exits non-zero below 95%. Measured baseline is
+  99.61% (81 passed on 2026-12-09; the only partial branch is
+  `algorithm/dictionary.py:38->37`), so the gate sits below baseline
+  with headroom. `test/` and `run_code.py` are excluded. CI runs this
+  same command.
 - `.venv/bin/python run_code.py` prints `9878SCHOOL`, `9878724665`, and
   `['98STRAIN65', '987TRAIN65', '9878SCHOOL']`.
 - To try the demo, open <http://127.0.0.1:8001/> and stop the server
