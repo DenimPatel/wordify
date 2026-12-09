@@ -4,12 +4,16 @@ No JS test runner exists in this repo, so this runs the real
 trie.js + wordifier.js + app.js in Node's `vm` with a minimal DOM stub
 following test_app_empty_submit.py (textContent setter escapes into
 innerHTML, as a real DOM does). Covers issue #64: escapeHtml on every
-innerHTML sink is load-bearing. Words->Number passes punctuation
-through stringToNumber, so '55<svg onload=alert(1)>' reaches the sink;
-it must render as inert text (no <svg> element / no raw '<784').
+innerHTML sink is load-bearing, verified directly on escapeHtml and
+by the static sink audit below. Words->Number used to pass
+punctuation through stringToNumber, so '55<svg onload=alert(1)>'
+reached the sink and had to render as inert text; since #76 the demo
+rejects characters outside letters/digits/space/'()'-'/'.' before
+the sink, so those payloads now show an error and render nothing
+(defence in depth — escapeHtml remains the backstop, not removed).
 Number->Words best-match/all-results stay escaped with no visual
 change to '9878SCHOOL'. Removing escapeHtml from any sink, or gutting
-escapeHtml itself, fails this test (verified by mutation).
+escapeHtml itself, still fails this test (verified by mutation).
 """
 
 import shutil
@@ -121,25 +125,31 @@ async function submit(getEl, formId, inputId, value) {
     ctx.__escapeHtml('9878SCHOOL') === '9878SCHOOL',
     JSON.stringify(ctx.__escapeHtml('9878SCHOOL')));
 
-  // Words -> Number: letters map to digits, punctuation passes through
-  // ('55<svg onload=alert(1)>' -> '55<784 665623=25378(1)>'), so the
-  // sink is the XSS boundary. No element may be created from it.
+  // Words -> Number payloads: '<', '=', '>' are outside the #76
+  // allowed set, so the demo rejects them before the sink — no
+  // element, no raw tag, no rendered result, error shown instead.
+  // (The escaped-render path is still guarded by the direct
+  // escapeHtml checks above and the static sink audit below.)
   await submit(getEl, 'wordsForm', 'wordsInput', '55<svg onload=alert(1)>');
   const svgHtml = getEl('wordsResult').innerHTML;
+  const svgErr = getEl('wordsError');
   check('words svg payload: no <svg element', !svgHtml.includes('<svg'), svgHtml);
   check('words svg payload: no raw <784 tag', !svgHtml.includes('<784'), svgHtml);
-  check('words svg payload: inert escaped text shown',
-    svgHtml.includes('55&lt;784 665623=25378(1)&gt;'), svgHtml);
-  check('words svg payload: rendered in result-number',
-    svgHtml.includes('result-number'), svgHtml);
+  check('words svg payload: result cleared by #76 validation', svgHtml === '', svgHtml);
+  check('words svg payload: error visible',
+    svgErr.classList.contains('visible') && svgErr.textContent.trim() !== '',
+    JSON.stringify(svgErr.textContent));
 
-  // Second payload shape (<img onerror>) must be inert too.
+  // Second payload shape (<img onerror>) likewise rejected pre-sink.
   await submit(getEl, 'wordsForm', 'wordsInput', '55<img src=x onerror=alert(1)>');
   const imgHtml = getEl('wordsResult').innerHTML;
+  const imgErr = getEl('wordsError');
   check('words img payload: no <img element', !imgHtml.includes('<img'), imgHtml);
   check('words img payload: no raw <464 tag', !imgHtml.includes('<464'), imgHtml);
-  check('words img payload: inert escaped text shown',
-    imgHtml.includes('&lt;464'), imgHtml);
+  check('words img payload: result cleared by #76 validation', imgHtml === '', imgHtml);
+  check('words img payload: error visible',
+    imgErr.classList.contains('visible') && imgErr.textContent.trim() !== '',
+    JSON.stringify(imgErr.textContent));
 
   // Number -> Words: best-match and all-results unchanged for a
   // normal number (escaped alphanumerics render identically).

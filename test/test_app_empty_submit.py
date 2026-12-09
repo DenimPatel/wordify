@@ -12,6 +12,11 @@ dictionary fetch, while punctuation-heavy valid input (raw >13,
 cleaned <=13) still works. Also covers #69: a non-ASCII letter in
 Words -> Number shows the Unsupported-character error, clears stale
 results, and never renders a pass-through result such as '223é'.
+Also covers #76: demo-level Words -> Number validation rejects
+digits/symbols-only input and characters outside
+letters/digits/space/'()'-'/'.' with an error in #wordsError and no
+result, valid cases (55PIZZA/55pizza/18-SUPPORT) convert unchanged,
+and the submit handler never propagates a conversion exception.
 """
 
 import shutil
@@ -222,6 +227,75 @@ async function submit(getEl, formId, inputId, value) {
     getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent.trim() !== '',
     errState(getEl('wordsError')));
 
+  // #76: demo-level Words -> Number validation. Digits/symbols-only
+  // input and any character outside letters/digits/space/'()'-'/'.'
+  // shows an error and clears any stale result. (Non-ASCII letters are
+  // deliberately absent here: #69's library rejection, exercised above,
+  // still owns café/É/naïve and shows its Unsupported message.)
+  for (const bad of ['123', '---', '!!!', '55-PIZZA!', '55_PIZZA', '(123)', '...', '55<svg>']) {
+    getEl('wordsResult').innerHTML = 'STALE';
+    await submit(getEl, 'wordsForm', 'wordsInput', bad);
+    check('words invalid #76 ' + bad + ': result cleared',
+      getEl('wordsResult').innerHTML === '', JSON.stringify(getEl('wordsResult').innerHTML));
+    check('words invalid #76 ' + bad + ': error visible',
+      getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent.trim() !== '',
+      errState(getEl('wordsError')));
+  }
+
+  // #76 criterion 3: valid cases convert exactly as before.
+  for (const [good, expected] of [
+    ['55PIZZA', '5574992'],
+    ['55pizza', '5574992'],
+    ['18-SUPPORT', '18-7877678'],
+    ['(55) PIZZA', '(55) 74992'],
+    ['55.PIZZA', '55.74992'],
+    [' 55PIZZA ', '5574992'],
+  ]) {
+    await submit(getEl, 'wordsForm', 'wordsInput', good);
+    check('words valid #76 ' + JSON.stringify(good) + ': result',
+      getEl('wordsResult').innerHTML.includes(expected), getEl('wordsResult').innerHTML);
+    check('words valid #76 ' + JSON.stringify(good) + ': error cleared',
+      !getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent === '',
+      errState(getEl('wordsError')));
+  }
+
+  // #76 criterion 2: handler exception safety. A conversion throwing a
+  // non-WordifierError must not propagate out of the handler, must
+  // clear the stale result, and must not leak the raw error text.
+  getEl('wordsResult').innerHTML = 'STALE';
+  vm.runInContext("globalThis.__origW2N = Wordifier.wordsToNumber; Wordifier.wordsToNumber = () => { throw new Error('boom-secret-detail'); };", ctx);
+  let threw = null;
+  try { await submit(getEl, 'wordsForm', 'wordsInput', '55PIZZA'); } catch (e) { threw = e; }
+  vm.runInContext("Wordifier.wordsToNumber = globalThis.__origW2N;", ctx);
+  check('words throw #76: handler does not propagate', !threw, String(threw));
+  check('words throw #76: result cleared',
+    getEl('wordsResult').innerHTML === '', JSON.stringify(getEl('wordsResult').innerHTML));
+  check('words throw #76: friendly error without leak',
+    getEl('wordsError').classList.contains('visible') &&
+    getEl('wordsError').textContent.trim() !== '' &&
+    !getEl('wordsError').textContent.includes('boom-secret'),
+    errState(getEl('wordsError')));
+
+  // #76 criterion 2 (continued): a non-string input value must not make
+  // the handler throw (e.g. on .trim()); it shows the friendly error.
+  for (const badValue of [null, 123]) {
+    getEl('wordsResult').innerHTML = 'STALE';
+    threw = null;
+    try { await submit(getEl, 'wordsForm', 'wordsInput', badValue); } catch (e) { threw = e; }
+    check('words non-string #76 ' + String(badValue) + ': handler does not propagate', !threw, String(threw));
+    check('words non-string #76 ' + String(badValue) + ': result cleared, error visible',
+      getEl('wordsResult').innerHTML === '' &&
+      getEl('wordsError').classList.contains('visible') &&
+      getEl('wordsError').textContent.trim() !== '',
+      JSON.stringify(getEl('wordsResult').innerHTML) + ' ' + errState(getEl('wordsError')));
+  }
+  await submit(getEl, 'wordsForm', 'wordsInput', '55PIZZA');
+  check('words valid-after-throw #76: result restored, error cleared',
+    getEl('wordsResult').innerHTML.includes('5574992') &&
+    !getEl('wordsError').classList.contains('visible') &&
+    getEl('wordsError').textContent === '',
+    getEl('wordsResult').innerHTML + ' ' + errState(getEl('wordsError')));
+
   // #101 long number: cleaned length over the 13 limit shows the limit
   // error fast, clears stale results, and stays usable afterwards.
   getEl('numberResult').innerHTML = 'STALE';
@@ -273,6 +347,28 @@ async function submit(getEl, formId, inputId, value) {
   check('number long pending-dict: result cleared',
     pending.getEl('numberResult').innerHTML === '', JSON.stringify(pending.getEl('numberResult').innerHTML));
 
+  // #76: invalid Words input fails fast (pure demo-level validation)
+  // without waiting on a pending dictionary fetch.
+  const pendingWords = makeContext(() => new Promise(() => {}));
+  pendingWords.getEl('wordsResult').innerHTML = 'STALE';
+  pendingWords.getEl('wordsInput').value = '123';
+  const pendingWordsHandler = pendingWords.getEl('wordsForm').listeners['submit'][0];
+  check('words invalid pending-dict #76: submit handler registered',
+    typeof pendingWordsHandler === 'function', 'no submit listener');
+  if (pendingWordsHandler) {
+    const settledW = await Promise.race([
+      pendingWordsHandler({ preventDefault() {} }).then(() => 'settled'),
+      new Promise((r) => setTimeout(() => r('timeout'), 1000)),
+    ]);
+    check('words invalid pending-dict #76: settles under 1s', settledW === 'settled', settledW);
+  }
+  check('words invalid pending-dict #76: error visible',
+    pendingWords.getEl('wordsError').classList.contains('visible') &&
+    pendingWords.getEl('wordsError').textContent.trim() !== '',
+    errState(pendingWords.getEl('wordsError')));
+  check('words invalid pending-dict #76: result cleared',
+    pendingWords.getEl('wordsResult').innerHTML === '', JSON.stringify(pendingWords.getEl('wordsResult').innerHTML));
+
   if (failures.length) {
     console.error('FAIL\n' + failures.join('\n'));
     process.exit(1);
@@ -298,3 +394,8 @@ def test_empty_submit_behaviour(tmp_path):
     hint = (ROOT / "index.html").read_text(encoding="utf-8").split(
         'id="numberHint"')[1].split("</p>")[0]
     assert "13" in hint, hint
+    # #76 UX: the words hint itself states the at-least-one-letter rule
+    # up front, so visitors learn it before submitting (index.html).
+    words_hint = (ROOT / "index.html").read_text(encoding="utf-8").split(
+        'id="wordsHint"')[1].split("</p>")[0]
+    assert "at least one letter" in words_hint, words_hint
