@@ -22,6 +22,16 @@ class Trie {
   }
 
   insert(key) {
+    // Reject non-string/empty keys before touching any node (#120,
+    // mirroring algorithm/trie.py): an empty insert must not mark
+    // the root end-of-word.
+    if (typeof key !== 'string') {
+      const got = key === null ? 'null' : Array.isArray(key) ? 'array' : typeof key;
+      throw new TypeError(`Trie.insert key must be a string, got ${got}.`);
+    }
+    if (key.length === 0) {
+      throw new Error('Cannot insert an empty string into the Trie.');
+    }
     for (let level = 0; level < key.length; level++) {
       Trie.charToIndex(key[level]);
     }

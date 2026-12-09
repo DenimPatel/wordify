@@ -112,23 +112,31 @@ class TestTrieDS:
     def test_trie_searh_multiword2():
         """
         test search conditions for multiwords: what if string is empty
+
+        #120 intentional semantic change: insert('') now raises
+        ValueError (was: marked root end-of-word, asserted by #68-era
+        tests), so '' here is only an empty suffix of the searched
+        string; the multiword assertion itself is unchanged.
         """
         trie_ds = Trie()
         insert_element1 = "a"
         insert_element2 = ""
         trie_ds.insert(insert_element1)
-        trie_ds.insert(insert_element2)
         assert trie_ds.search_multi_words(insert_element1 + insert_element2) is True
 
     @staticmethod
     def test_trie_searh_multiword3():
         """
         test search conditions for multiwords: what if string is empty
+
+        #120 intentional semantic change: insert('') now raises
+        ValueError (was: marked root end-of-word, asserted by #68-era
+        tests), so '' here is only an empty prefix of the searched
+        string; the multiword assertion itself is unchanged.
         """
         trie_ds = Trie()
         insert_element1 = ""
         insert_element2 = "z"
-        trie_ds.insert(insert_element1)
         trie_ds.insert(insert_element2)
         assert trie_ds.search_multi_words(insert_element1 + insert_element2) is True
 
@@ -179,3 +187,33 @@ class TestTrieDS:
         assert trie_ds.search("az") is False
         assert trie_ds.search("a") is False
         assert all(child is None for child in trie_ds.root.children)
+
+    @staticmethod
+    def test_trie_insert_empty_raises_and_leaves_trie_unchanged():
+        """
+        insert('') raises ValueError with no state mutation (#120
+        criterion 1): root is not marked end-of-word, so search('')
+        stays False on a fresh Trie. Intentional change from the
+        #68-era semantics where insert('') marked the root.
+        """
+        trie_ds = Trie()
+        with pytest.raises(ValueError):
+            trie_ds.insert("")
+        assert trie_ds.search("") is False
+        assert trie_ds.root.is_end_of_the_word is False
+        assert all(child is None for child in trie_ds.root.children)
+
+    @staticmethod
+    def test_trie_insert_non_string_raises_type_error_naming_str():
+        """
+        Non-string keys raise TypeError naming str, with no mutation
+        (#120 criterion 1); a list like ['a'] must not iterate-insert.
+        """
+        for bad in (None, 123, ["a"]):
+            trie_ds = Trie()
+            with pytest.raises(TypeError, match="str"):
+                trie_ds.insert(bad)
+            assert trie_ds.search("") is False
+            assert trie_ds.search("a") is False
+            assert trie_ds.root.is_end_of_the_word is False
+            assert all(child is None for child in trie_ds.root.children)

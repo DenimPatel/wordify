@@ -48,7 +48,16 @@ class Trie:
     def insert(self, key):
         """
         Insert key value into Trie Data structure
+
+        Rejects non-string keys (TypeError naming str) and the empty
+        string (ValueError) before touching any node (#120): an empty
+        insert must not mark the root end-of-word.
         """
+        if not isinstance(key, str):
+            raise TypeError(
+                f"Trie.insert key must be str, got {type(key).__name__}.")
+        if not key:
+            raise ValueError("Cannot insert an empty string into the Trie.")
         for character in key:
             self.char_to_index(character)
         current_node = self.root

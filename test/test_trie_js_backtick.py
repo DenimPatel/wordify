@@ -4,7 +4,8 @@ No JS test runner exists, so this runs the real trie.js + wordifier.js
 in Node's vm (following test_app_empty_submit.py) and probes '`':
 insert must throw without creating a '-1' expando child (charCode
 'a' - 1), search('z') must stay False, and 'az`' leaves the Trie
-unchanged. Normal a-z and empty-string semantics are unchanged.
+unchanged. Normal a-z is unchanged; empty/non-string inserts throw
+(#120 intentional change from #68-era insert('') marking the root).
 """
 
 import shutil
@@ -46,8 +47,10 @@ const t3 = new Trie();
 t3.insert('school');
 globalThis.__out.normalSearch = t3.search('school') && t3.search('z') === false;
 const t4 = new Trie();
-t4.insert('');
-globalThis.__out.emptySearch = t4.search('');
+globalThis.__out.emptyInsert = attempt(() => t4.insert(''));
+globalThis.__out.emptySearchAfter = t4.search('');
+globalThis.__out.nonStringInserts = [null, 123, ['a']].map(bad => attempt(() => t4.insert(bad)));
+globalThis.__out.emptyNoMutation = t4.root.children.every(c => c === null) && t4.isEndOfWord !== true && t4.root.isEndOfWord === false;
 `;
 vm.runInContext(probe, ctx);
 
@@ -62,7 +65,10 @@ check('insert az-backtick throws', out.insertAzBacktick !== 'no-error', out.inse
 check('az-backtick no partial children', out.azNoPartialChild === true, JSON.stringify(out));
 check('search az false', out.searchAz === false, String(out.searchAz));
 check('normal a-z unchanged', out.normalSearch === true, JSON.stringify(out));
-check('empty-string semantics preserved', out.emptySearch === true, JSON.stringify(out));
+check('empty insert throws (#120)', out.emptyInsert !== 'no-error', out.emptyInsert);
+check('search empty false after rejected insert (#120)', out.emptySearchAfter === false, JSON.stringify(out));
+check('non-string inserts throw naming string (#120)', Array.isArray(out.nonStringInserts) && out.nonStringInserts.every(m => m !== 'no-error' && /string/.test(m)), JSON.stringify(out.nonStringInserts));
+check('empty/non-string inserts leave Trie unchanged (#120)', out.emptyNoMutation === true, JSON.stringify(out));
 
 if (failures.length) {
   console.error('FAIL\n' + failures.join('\n'));

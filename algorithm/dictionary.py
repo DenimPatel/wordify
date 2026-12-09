@@ -39,19 +39,43 @@ class Dictionary:
         the first token of each line is inserted, verbatim: tokens
         outside 'a'-'z' (e.g. uppercase) raise ValueError from the
         Trie, per the documented #9 case policy.
+
+        Atomic (#120): every line's first token is validated before
+        any insert, so an invalid token on any line raises ValueError
+        naming that token and leaves the dictionary unchanged.
         """
         with open(dict_name, encoding='utf-8') as file:
+            tokens = []
             for line in file:
                 parts = line.split()
                 if not parts:
                     continue
-                self.data.insert(parts[0])
-                self.total_count = self.total_count + 1
+                tokens.append(parts[0])
+        for token in tokens:
+            for character in token:
+                try:
+                    Trie.char_to_index(character)
+                except ValueError:
+                    raise ValueError(
+                        f"Invalid dictionary word {token!r}: "
+                        "Trie only supports 'a'-'z'") from None
+        for token in tokens:
+            self.data.insert(token)
+            self.total_count = self.total_count + 1
 
     def add_single_word(self, word_to_add):
         """
         Insert one word into dictionary
+
+        Rejects non-string words (TypeError naming str) and the empty
+        string (ValueError) with no state mutation (#120); the Trie
+        enforces the same policy.
         """
+        if not isinstance(word_to_add, str):
+            raise TypeError(
+                f"word_to_add must be str, got {type(word_to_add).__name__}.")
+        if not word_to_add:
+            raise ValueError("Cannot add an empty word to the dictionary.")
         self.data.insert(word_to_add)
         self.total_count = self.total_count + 1
 

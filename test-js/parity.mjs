@@ -133,6 +133,23 @@ assert.strictEqual(wordifier.numberToWords('7246837468468'), '72INTERIM8468');
   assert.strictEqual(t.search('az'), false);
 }
 
+// #120: empty/non-string inserts throw with no state mutation, on
+// both ports (Python TypeError/ValueError; JS TypeError/Error).
+{
+  const t = new Trie();
+  assert.throws(() => t.insert(''), /empty/i);
+  assert.strictEqual(t.search(''), false);
+  for (const bad of [null, undefined, 123, ['a'], {}]) {
+    assert.throws(() => t.insert(bad), /string/);
+    assert.strictEqual(t.search(''), false);
+    assert.strictEqual(t.search('a'), false);
+  }
+  assert.ok(t.root.children.every((child) => child === null), "rejected inserts left children");
+  assert.strictEqual(t.root.isEndOfWord, false);
+  t.insert('pizza');
+  assert.strictEqual(t.search('pizza'), true);
+}
+
 // #70: inputs cleaning to <3 chars raise WordifierError (never silent
 // ''/[]); wordsToNumber('') raises; a legitimate no-match still
 // returns ''/[].

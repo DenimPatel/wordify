@@ -154,5 +154,86 @@ class TestDictionary:
         with pytest.raises(ValueError, match="Trie only supports"):
             dictionary_obj.add_to_dictionary_from_txt(str(wordlist))
         assert len(dictionary_obj) == 0
+
+    @staticmethod
+    def test_add_single_word_empty_raises_no_mutation():
+        """
+        add_single_word('') raises ValueError, no state change (#120
+        criterion 1): len unchanged and search('') remains False.
+        """
+        dictionary_obj = Dictionary()
+        with pytest.raises(ValueError):
+            dictionary_obj.add_single_word("")
+        assert len(dictionary_obj) == 0
+        assert dictionary_obj.search("") is False
+        # Also with pre-existing state.
+        dictionary_obj.add_single_word("pizza")
+        with pytest.raises(ValueError):
+            dictionary_obj.add_single_word("")
+        assert len(dictionary_obj) == 1
+        assert dictionary_obj.search("") is False
+        assert dictionary_obj.search("pizza") is True
+
+    @staticmethod
+    def test_add_single_word_non_string_raises_type_error_naming_str():
+        """
+        Non-string words raise TypeError naming str, no mutation
+        (#120 criterion 1); ['pizza'] must not silently insert.
+        """
+        for bad in (None, 123, ["pizza"]):
+            dictionary_obj = Dictionary()
+            with pytest.raises(TypeError, match="str"):
+                dictionary_obj.add_single_word(bad)
+            assert len(dictionary_obj) == 0
+            assert dictionary_obj.search("") is False
+            assert dictionary_obj.search("pizza") is False
+
+    @staticmethod
+    def test_dictionary_text_read_atomic_midfile_invalid(tmp_path):
+        """
+        A file whose mid-file line is invalid (uppercase) raises
+        ValueError naming the offending token and leaves the
+        dictionary unchanged (#120 criterion 2): valid lines before
+        it are not inserted, pre-existing words stay.
+        """
+        wordlist = tmp_path / "words_atomic.txt"
+        wordlist.write_bytes(b"hello\nHELLOworld\nworld\n")
+        dictionary_obj = Dictionary()
+        dictionary_obj.add_single_word("school")
+        with pytest.raises(ValueError, match="HELLOworld"):
+            dictionary_obj.add_to_dictionary_from_txt(str(wordlist))
+        assert len(dictionary_obj) == 1
+        assert dictionary_obj.search("hello") is False
+        assert dictionary_obj.search("world") is False
+        assert dictionary_obj.search("HELLOworld".lower()) is False
+        assert dictionary_obj.search("school") is True
+        assert dictionary_obj.search("") is False
+        # Dictionary is not corrupted: a later valid load still works.
+        dictionary_obj.add_single_word("hello")
+        assert len(dictionary_obj) == 2
+        assert dictionary_obj.search("hello") is True
+
+    @staticmethod
+    def test_dictionary_text_read_atomic_digit_and_non_ascii(tmp_path):
+        """
+        Digit-containing and non-ASCII tokens anywhere in the file
+        also abort the whole load atomically (#120 criterion 2),
+        naming the offending token.
+        """
+        cases = [
+            (b"hello\nabc1\nworld\n", "abc1"),
+            ("hello\ncafé\nworld\n".encode("utf-8"), "café"),
+        ]
+        for index, (content, token) in enumerate(cases):
+            wordlist = tmp_path / f"words_atomic_{index}.txt"
+            wordlist.write_bytes(content)
+            dictionary_obj = Dictionary()
+            dictionary_obj.add_single_word("school")
+            with pytest.raises(ValueError, match=token):
+                dictionary_obj.add_to_dictionary_from_txt(str(wordlist))
+            assert len(dictionary_obj) == 1
+            assert dictionary_obj.search("hello") is False
+            assert dictionary_obj.search("world") is False
+            assert dictionary_obj.search("school") is True
 # TO DO: Add more test cases
  
