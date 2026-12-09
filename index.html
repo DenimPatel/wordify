@@ -64,7 +64,7 @@
           <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" aria-describedby="numberHint" value="9878724665">
           <button type="submit" class="btn btn-primary">Wordify</button>
         </form>
-        <div class="demo-error" id="numberError"></div>
+        <div class="demo-error" id="numberError" role="alert"></div>
         <p class="demo-hint" id="numberHint">The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1. Up to 13 characters are allowed once punctuation is removed.</p>
         <div class="example-chips" id="numberExamples">
           <span class="example-label">Try:</span>
@@ -75,7 +75,7 @@
           <button type="button" class="example-chip" data-value="6366843">6366843</button>
           <button type="button" class="example-chip" data-value="48484827">48484827</button>
         </div>
-        <div class="demo-result" id="numberResult"></div>
+        <div class="demo-result" id="numberResult" role="status" aria-live="polite"></div>
       </div>
     </div>
 
@@ -86,7 +86,7 @@
           <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" aria-describedby="wordsHint" value="9878SCHOOL">
           <button type="submit" class="btn btn-primary">Convert</button>
         </form>
-        <div class="demo-error" id="wordsError"></div>
+        <div class="demo-error" id="wordsError" role="alert"></div>
         <p class="demo-hint" id="wordsHint">Letters are mapped back to their keypad digit; numbers and punctuation pass through unchanged.</p>
         <div class="example-chips" id="wordsExamples">
           <span class="example-label">Try:</span>
@@ -97,7 +97,7 @@
           <button type="button" class="example-chip" data-value="37DREAM">37DREAM</button>
           <button type="button" class="example-chip" data-value="93WORLD">93WORLD</button>
         </div>
-        <div class="demo-result" id="wordsResult"></div>
+        <div class="demo-result" id="wordsResult" role="status" aria-live="polite"></div>
       </div>
     </div>
   </div>
