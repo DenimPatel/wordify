@@ -2,6 +2,7 @@
 Testing module for data loading functions
 """
 import pytest
+import utils.utils as utils_module
 from utils.utils import read_string_to_number_mapping
 
 class TestReadStringToNumber:
@@ -42,3 +43,40 @@ class TestReadStringToNumber:
         mapping = read_string_to_number_mapping()
         with pytest.raises(KeyError):
             assert mapping["-"]
+
+    @staticmethod
+    def test_read_string_skips_blank_lines(tmp_path, monkeypatch):
+        """
+        Blank/whitespace-only lines (incl. trailing blank line) are
+        skipped, not an unpacking error (issue #72 criterion 1).
+        """
+        mapping_file = tmp_path / "mapping.txt"
+        mapping_file.write_bytes(b"A 2\n\n   \n\t\nB 2\n\n")
+        monkeypatch.setattr(utils_module, "_MAPPING_FILE", mapping_file)
+        assert read_string_to_number_mapping() == {"A": "2", "B": "2"}
+
+    @staticmethod
+    def test_read_string_crlf_matches_lf(tmp_path, monkeypatch):
+        """
+        CRLF mapping files load identically to LF (#72 criterion 1).
+        """
+        lf_file = tmp_path / "mapping_lf.txt"
+        crlf_file = tmp_path / "mapping_crlf.txt"
+        lf_file.write_bytes(b"A 2\nB 2\n")
+        crlf_file.write_bytes(b"A 2\r\nB 2\r\n\r\n   \r\n")
+        monkeypatch.setattr(utils_module, "_MAPPING_FILE", lf_file)
+        lf_mapping = read_string_to_number_mapping()
+        monkeypatch.setattr(utils_module, "_MAPPING_FILE", crlf_file)
+        crlf_mapping = read_string_to_number_mapping()
+        assert crlf_mapping == lf_mapping == {"A": "2", "B": "2"}
+
+    @staticmethod
+    def test_read_string_utf8(tmp_path, monkeypatch):
+        """
+        Mapping file is decoded as utf-8 (#72 criterion 2): a
+        non-ASCII key round-trips instead of failing to decode.
+        """
+        mapping_file = tmp_path / "mapping_utf8.txt"
+        mapping_file.write_bytes("É 2\nA 2\n".encode("utf-8"))
+        monkeypatch.setattr(utils_module, "_MAPPING_FILE", mapping_file)
+        assert read_string_to_number_mapping() == {"É": "2", "A": "2"}
