@@ -207,13 +207,17 @@ wordsForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
     clearError(wordsError);
-    // Demo-level validation (#76) runs before the dictionary wait:
-    // words->number is a static conversion needing no Trie, and
-    // invalid input must fail fast with a visible error (mirrors the
-    // number panel's #101 fast reject) instead of rendering confident
-    // nonsense such as '123' -> 'Phone number 123'. Coerce the raw
-    // value defensively so an odd value can never throw out of the
-    // handler on .trim() (#76 criterion 2, exception safety).
+    // Demo-level validation (#76) runs first, and there is no
+    // dictionary wait after it (#138): words->number is a static
+    // conversion (Wordifier.wordsToNumber needs no Trie), so a
+    // failed/slow/file:// dictionary load must not stall or block
+    // it. The Number panel above keeps its dictionaryReady gate
+    // (#77/#78); only this words path is ungated. Invalid input
+    // must still fail fast with a visible error (mirrors the
+    // number panel's #101 fast reject) instead of rendering
+    // confident nonsense such as '123' -> 'Phone number 123'.
+    // Coerce the raw value defensively so an odd value can never
+    // throw out of the handler on .trim() (#76 criterion 2).
     const rawValue = wordsInput.value;
     const value = (typeof rawValue === 'string' ? rawValue : String(rawValue ?? '')).trim();
     if (!value) {
@@ -239,11 +243,8 @@ wordsForm.addEventListener('submit', async (e) => {
       showError(wordsError, 'Please enter a word containing at least one letter — numbers or punctuation alone cannot be converted.');
       return;
     }
-    await dictionaryReady;
-    if (!wordifier) {
-      showError(wordsError, DICTIONARY_LOAD_ERROR);
-      return;
-    }
+    // #138: no `await dictionaryReady` / `!wordifier` gate here —
+    // wordsToNumber is static and needs only the character mapping.
     try {
       const number = Wordifier.wordsToNumber(value);
       wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
@@ -259,9 +260,9 @@ wordsForm.addEventListener('submit', async (e) => {
       wordsResult.innerHTML = '';
     }
   } catch (err) {
-    // Backstop (#76 criterion 2): nothing in this handler — the
-    // dictionary wait, value access, or error rendering — may escape
-    // as an uncaught exception; show the friendly error instead.
+    // Backstop (#76 criterion 2): nothing in this handler — value
+    // access or error rendering — may escape as an uncaught
+    // exception; show the friendly error instead.
     console.error(err);
     try {
       showError(wordsError, 'Please enter a word or number.');

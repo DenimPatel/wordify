@@ -114,6 +114,19 @@ async function fileScenario() {
   if (handler) await handler({ preventDefault() {} });
   const numErr = getEl('numberError');
   check('file: submit keeps serve guidance', isGuide(numErr.textContent), numErr.textContent);
+  // #138 criterion 4: Words->Number is static, so over file:// it
+  // converts locally (wordifier null) and clears the guidance from
+  // #wordsError, while the Number panel above keeps it (#78).
+  getEl('wordsInput').value = '55PIZZA';
+  const wordsHandler = getEl('wordsForm').listeners['submit'][0];
+  check('file: words submit handler registered', typeof wordsHandler === 'function', 'no submit listener');
+  if (wordsHandler) await wordsHandler({ preventDefault() {} });
+  check('file: words 55PIZZA -> 5574992 without dictionary', getEl('wordsResult').innerHTML.includes('5574992'), getEl('wordsResult').innerHTML);
+  const wordsErr = getEl('wordsError');
+  check('file: wordsError cleared after words submit',
+    !wordsErr.classList.contains('visible') && wordsErr.textContent === '' && !isGuide(wordsErr.textContent),
+    'text=' + JSON.stringify(wordsErr.textContent));
+  check('file: numberError still keeps serve guidance after words submit', isGuide(getEl('numberError').textContent), getEl('numberError').textContent);
 }
 
 async function httpScenario() {
@@ -129,6 +142,10 @@ async function httpScenario() {
   check('http: 9878724665 -> 9878SCHOOL', result.innerHTML.includes('9878SCHOOL'), result.innerHTML);
   const numErr = getEl('numberError');
   check('http: no serve guidance shown', !/http\.server/.test(numErr.textContent), numErr.textContent);
+  getEl('wordsInput').value = '55PIZZA';
+  const wordsHandler = getEl('wordsForm').listeners['submit'][0];
+  if (wordsHandler) await wordsHandler({ preventDefault() {} });
+  check('http: words 55PIZZA -> 5574992', getEl('wordsResult').innerHTML.includes('5574992'), getEl('wordsResult').innerHTML);
 }
 
 (async () => {
