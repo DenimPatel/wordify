@@ -126,12 +126,30 @@ const numberError = document.getElementById('numberError');
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
+  const value = numberInput.value.trim();
+  // Demo-level fast reject (#101): a cleaned length over the shared
+  // MAX_NUMBER_LENGTH (wordifier.js, mirrors Python #73) errors here,
+  // before waiting on the dictionary fetch or any combination work, so
+  // a long paste never leaves the page unresponsive. The library guard
+  // remains the backstop; cleaned length governs, so punctuation on
+  // valid numbers (e.g. '(987) 872-4665', raw 14 / cleaned 10) passes.
+  let cleaned = '';
+  try {
+    cleaned = removeNonAlphaNumeric(value);
+  } catch (_) {
+    // Non-ASCII etc.: leave cleaned empty so the Wordifier path below
+    // reports its digits-only error instead of a misleading length one.
+  }
+  if (cleaned.length > MAX_NUMBER_LENGTH) {
+    numberResult.innerHTML = '';
+    showError(numberError, 'Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
+    return;
+  }
   await dictionaryReady;
   if (!wordifier) {
     showError(numberError, DICTIONARY_LOAD_ERROR);
     return;
   }
-  const value = numberInput.value.trim();
   if (!value) {
     numberResult.innerHTML = '';
     showError(numberError, 'Please enter a phone number.');
