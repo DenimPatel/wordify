@@ -42,17 +42,40 @@ if (prefersReduced) {
   revealEls.forEach(el => el.classList.add('is-visible'));
 }
 
-// demo tabs
-const demoTabs = document.querySelectorAll('.demo-tab');
-const demoPanels = document.querySelectorAll('.demo-panel');
-demoTabs.forEach(tab => {
-  tab.addEventListener('click', () => {
-    demoTabs.forEach(t => t.classList.remove('active'));
-    demoPanels.forEach(p => p.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById(tab.dataset.target).classList.add('active');
+// demo tabs: APG tablist with automatic activation (#118). Arrow/Home/End
+// move focus and show the panel (same as click); roving tabindex keeps
+// the tab interface a single Tab stop, on the selected tab.
+const demoTabs = [...document.querySelectorAll('.demo-tab')];
+function activateDemoTab(tab) {
+  demoTabs.forEach(t => {
+    const selected = t === tab;
+    t.classList.toggle('active', selected);
+    t.setAttribute('aria-selected', String(selected));
+    t.setAttribute('tabindex', selected ? '0' : '-1');
+    const panel = document.getElementById(t.dataset.target);
+    if (!panel) return;
+    panel.classList.toggle('active', selected);
+    panel.hidden = !selected;
+    if (selected) { if (panel.removeAttribute) panel.removeAttribute('hidden'); }
+    else if (panel.setAttribute) panel.setAttribute('hidden', '');
+  });
+}
+demoTabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => activateDemoTab(tab));
+  tab.addEventListener('keydown', (e) => {
+    let nextIndex = null;
+    if (e.key === 'ArrowRight') nextIndex = (index + 1) % demoTabs.length;
+    else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + demoTabs.length) % demoTabs.length;
+    else if (e.key === 'Home') nextIndex = 0;
+    else if (e.key === 'End') nextIndex = demoTabs.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    activateDemoTab(demoTabs[nextIndex]);
+    demoTabs[nextIndex].focus();
   });
 });
+const initialDemoTab = demoTabs.find(t => t.classList.contains('active')) || demoTabs[0];
+if (initialDemoTab) activateDemoTab(initialDemoTab);
 
 // wordifier setup
 let wordifier = null;

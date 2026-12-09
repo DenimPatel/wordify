@@ -66,12 +66,12 @@
       <p>Runs entirely in your browser — no server, no data leaves your device. Pick a mode below.</p>
     </div>
 
-    <div class="demo-tabs reveal">
-      <button class="demo-tab active" data-target="panel-number">Number → Words</button>
-      <button class="demo-tab" data-target="panel-words">Words → Number</button>
+    <div class="demo-tabs reveal" role="tablist" aria-label="Demo mode">
+      <button type="button" class="demo-tab active" id="tab-number" role="tab" data-target="panel-number" aria-controls="panel-number" aria-selected="true" tabindex="0">Number → Words</button>
+      <button type="button" class="demo-tab" id="tab-words" role="tab" data-target="panel-words" aria-controls="panel-words" aria-selected="false" tabindex="-1">Words → Number</button>
     </div>
 
-    <div class="demo-panel active" id="panel-number">
+    <div class="demo-panel active" id="panel-number" role="tabpanel" aria-labelledby="tab-number">
       <div class="demo-card reveal">
         <label class="demo-label" for="numberInput">Phone number</label>
         <form class="demo-form" id="numberForm">
@@ -93,7 +93,7 @@
       </div>
     </div>
 
-    <div class="demo-panel" id="panel-words">
+    <div class="demo-panel" id="panel-words" role="tabpanel" aria-labelledby="tab-words" hidden>
       <div class="demo-card reveal">
         <label class="demo-label" for="wordsInput">Word or number</label>
         <form class="demo-form" id="wordsForm">
