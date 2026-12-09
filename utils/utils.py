@@ -3,8 +3,13 @@
 utility function to perform string manipulation/conversion/modification
 """
 import re
-import sys
-sys.path.append("../")
+from pathlib import Path
+
+_MAPPING_FILE = (
+    Path(__file__).resolve().parent.parent
+    / "data"
+    / "char_number_correspodence.txt"
+)
 
 def ensure_str_type(value, name):
     """
@@ -20,7 +25,7 @@ def read_string_to_number_mapping():
     return map which maps characters to numbers
     """
     mapping = {}
-    with open("data/char_number_correspodence.txt") as file:
+    with open(_MAPPING_FILE) as file:
         for line in file:
             (key, val) = line.split()
             mapping[str(key)] = str(val)

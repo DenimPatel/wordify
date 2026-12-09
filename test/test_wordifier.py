@@ -2,9 +2,16 @@
 Test the wordifier methods
 """
 import time
+from pathlib import Path
 
 import pytest
 from algorithm.wordifier import MAX_NUMBER_LENGTH, Wordifier
+
+DICTIONARY_TXT = (
+    Path(__file__).resolve().parent.parent
+    / "data"
+    / "google_10000_medium.txt"
+)
 
 @pytest.fixture
 def ready_wordifier():
@@ -12,7 +19,7 @@ def ready_wordifier():
     Return wordifier intance
     """
     wordifier = Wordifier()
-    wordifier.add_words_to_dictionary("data/google_10000_medium.txt")
+    wordifier.add_words_to_dictionary(str(DICTIONARY_TXT))
     return wordifier
 
 class TestWordifier:

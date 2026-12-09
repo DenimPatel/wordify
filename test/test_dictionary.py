@@ -1,10 +1,15 @@
 """
 Test Dictionary DS
 """
-import sys
-sys.path.append("../")
+from pathlib import Path
 
 from algorithm.dictionary import Dictionary
+
+DICTIONARY_TXT = (
+    Path(__file__).resolve().parent.parent
+    / "data"
+    / "google_10000_medium.txt"
+)
 
 class TestDictionary:
     """
@@ -56,7 +61,7 @@ class TestDictionary:
         Test dictionary adds words from text file properly
         """
         dictionary_obj = Dictionary()
-        dictionary_obj.add_to_dictionary_from_txt("data/google_10000_medium.txt")
+        dictionary_obj.add_to_dictionary_from_txt(str(DICTIONARY_TXT))
         assert len(dictionary_obj) == 5459
 # TO DO: Add more test cases
  

@@ -1,6 +1,8 @@
 """
 To try custom queries
 """
+from pathlib import Path
+
 from  algorithm.wordifier import Wordifier
 
 def run_functionalities():
@@ -11,7 +13,10 @@ def run_functionalities():
     3. All wordification
     """
     wordifier = Wordifier()
-    wordifier.add_words_to_dictionary("data/google_10000_medium.txt")
+    dictionary_txt = (
+        Path(__file__).resolve().parent / "data" / "google_10000_medium.txt"
+    )
+    wordifier.add_words_to_dictionary(str(dictionary_txt))
 
     # Functionality 1: Words to Number
     query_srting = "9878SCHOOL"
