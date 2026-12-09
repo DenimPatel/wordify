@@ -83,6 +83,23 @@ assert.strictEqual(Wordifier.wordsToNumber('55PIZZA'), '5574992');
 assert.strictEqual(wordifier.numberToWords('5574992'), '55PIZZA');
 // Punctuation is stripped before validation, as in Python (#113).
 assert.strictEqual(wordifier.numberToWords('(987) 872-4665'), '9878SCHOOL');
+// #139: non-ASCII punctuation/whitespace that Python's \W strips
+// (en-dash, em-dash+NBSP, fullwidth hyphen, zero-width space) is
+// stripped here too, not blanket-rejected; kept-class inputs below
+// (#113) still raise.
+for (const formatted of [
+  '987\u2013872\u20134665',
+  '(987)\u2014\u00a0872\u20144665',
+  '987\uff0d872\uff0d4665',
+  '987\u200b872\u200b4665',
+]) {
+  assert.strictEqual(wordifier.numberToWords(formatted), '9878SCHOOL', formatted);
+  assert.deepStrictEqual(fromVm(wordifier.allWordifications(formatted)), [
+    '98STRAIN65',
+    '987TRAIN65',
+    '9878SCHOOL',
+  ], formatted);
+}
 // At-limit boundary (#73): the 13-digit corpus number still wordifies.
 assert.strictEqual(wordifier.numberToWords('7246837468468'), '72INTERIM8468');
 
@@ -114,6 +131,23 @@ assert.strictEqual(wordifier.numberToWords('7246837468468'), '72INTERIM8468');
   assert.throws(() => t.insert('az`'), /Invalid character/);
   assert.strictEqual(t.root.children[0], null, "insert('az`') left a partial 'a' child");
   assert.strictEqual(t.search('az'), false);
+}
+
+// #120: empty/non-string inserts throw with no state mutation, on
+// both ports (Python TypeError/ValueError; JS TypeError/Error).
+{
+  const t = new Trie();
+  assert.throws(() => t.insert(''), /empty/i);
+  assert.strictEqual(t.search(''), false);
+  for (const bad of [null, undefined, 123, ['a'], {}]) {
+    assert.throws(() => t.insert(bad), /string/);
+    assert.strictEqual(t.search(''), false);
+    assert.strictEqual(t.search('a'), false);
+  }
+  assert.ok(t.root.children.every((child) => child === null), "rejected inserts left children");
+  assert.strictEqual(t.root.isEndOfWord, false);
+  t.insert('pizza');
+  assert.strictEqual(t.search('pizza'), true);
 }
 
 // #70: inputs cleaning to <3 chars raise WordifierError (never silent
@@ -177,5 +211,26 @@ for (const [bad, char] of [['café', 'é'], ['É', 'É'], ['naïve', 'ï']]) {
 assert.strictEqual(Wordifier.wordsToNumber('HELLO'), '43556');
 assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT'), '18-7877678');
 assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
+
+// #125: searchMultiWords is bounded-time and non-recursive. Trie with
+// only a/aa/aaa: 'a'*40+'b' is False in under 1s (recursive version
+// took 7195ms at 'a'*30+'b'); only 'a': 'a'*5000 is True with no
+// RangeError; '' on a fresh Trie is False; helloworld split works.
+{
+  const advTrie = new Trie();
+  for (const word of ['a', 'aa', 'aaa']) advTrie.insert(word);
+  const start = Date.now();
+  assert.strictEqual(advTrie.searchMultiWords('a'.repeat(40) + 'b'), false);
+  assert.ok(Date.now() - start < 1000, 'adversarial searchMultiWords must be < 1s');
+  const depthTrie = new Trie();
+  depthTrie.insert('a');
+  assert.strictEqual(depthTrie.searchMultiWords('a'.repeat(5000)), true);
+  assert.strictEqual(new Trie().searchMultiWords(''), false);
+  const helloTrie = new Trie();
+  helloTrie.insert('hello');
+  helloTrie.insert('world');
+  assert.strictEqual(helloTrie.searchMultiWords('helloworld'), true);
+  assert.strictEqual(helloTrie.searchMultiWords('helloworldx'), false);
+}
 
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

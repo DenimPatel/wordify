@@ -7,6 +7,9 @@ fetch rejection, invalid JSON and non-array/partially-invalid payloads
 must show a visible "dictionary failed to load" error on load (not only
 console.error), while a valid payload keeps working
 (9878724665 -> 9878SCHOOL), including submit-while-loading.
+#138: the static Words->Number conversion must not wait for (or bail
+on) the dictionary at all — failed/deferred fetch still converts
+55PIZZA -> 5574992, while the Number panel keeps the #77 gate.
 """
 
 import shutil
@@ -127,6 +130,101 @@ async function validScenario() {
   check('valid: 9878724665 -> 9878SCHOOL', result.innerHTML.includes('9878SCHOOL'), result.innerHTML);
   const numErr = getEl('numberError');
   check('valid: no load error shown', !numErr.classList.contains('visible'), errState(numErr));
+  // #138 criterion 3: loaded-dictionary words conversion unchanged.
+  getEl('wordsInput').value = '55PIZZA';
+  const wordsHandler = getEl('wordsForm').listeners['submit'][0];
+  check('valid: words submit handler registered', typeof wordsHandler === 'function', 'no submit listener');
+  if (wordsHandler) await wordsHandler({ preventDefault() {} });
+  check('valid: words 55PIZZA -> 5574992', getEl('wordsResult').innerHTML.includes('5574992'), getEl('wordsResult').innerHTML);
+  check('valid: words no error shown',
+    !getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent === '',
+    errState(getEl('wordsError')));
+}
+
+async function settleWithin(handlerPromise, label) {
+  return Promise.race([
+    handlerPromise.then(() => 'settled'),
+    new Promise((r) => setTimeout(() => r('timeout'), 1000)).then((v) => v),
+  ]).then((v) => { check(label + ': settles before dictionary resolves', v === 'settled', v); return v; });
+}
+
+async function failedFetchWordsScenario() {
+  // #138 criterion 1: fetch rejecting. Words->number is static (no Trie),
+  // so it must convert and clear the load error; the Number panel in the
+  // same scenario must still show the dictionary-load error.
+  const { ctx, getEl } = makeContext(async () => { throw new Error('network failure'); });
+  let uncaught = null;
+  try { await ctx.__ready; } catch (e) { uncaught = e; }
+  await flush();
+  check('failed-fetch words: dictionaryReady does not reject', !uncaught, String(uncaught));
+  getEl('wordsInput').value = '55PIZZA';
+  const wordsHandler = getEl('wordsForm').listeners['submit'][0];
+  check('failed-fetch words: submit handler registered', typeof wordsHandler === 'function', 'no submit listener');
+  if (wordsHandler) await wordsHandler({ preventDefault() {} });
+  check('failed-fetch words: 55PIZZA -> 5574992', getEl('wordsResult').innerHTML.includes('5574992'), getEl('wordsResult').innerHTML);
+  check('failed-fetch words: wordsError cleared (no dictionary-load message)',
+    !getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent === '',
+    errState(getEl('wordsError')));
+  // Same scenario, Number panel keeps its dictionary gate (#77).
+  getEl('numberInput').value = '9878724665';
+  const numHandler = getEl('numberForm').listeners['submit'][0];
+  if (numHandler) await numHandler({ preventDefault() {} });
+  check('failed-fetch number: dictionary-load error still shown',
+    getEl('numberError').classList.contains('visible') && /dictionary failed to load/i.test(getEl('numberError').textContent),
+    errState(getEl('numberError')));
+  check('failed-fetch number: result empty', getEl('numberResult').innerHTML === '', getEl('numberResult').innerHTML);
+}
+
+async function deferredFetchScenario() {
+  // #138 criterion 2: with a deferred (never-yet-resolved) fetch, words
+  // conversion completes before the fetch resolves; the Number panel
+  // still awaits the dictionary, then succeeds once it resolves.
+  let resolveFetch = null;
+  let fetchSettled = false;
+  const deferred = new Promise((res) => { resolveFetch = res; });
+  const fetchImpl = () => deferred.then((v) => { fetchSettled = true; return v; });
+  const { getEl } = makeContext(fetchImpl);
+  const wordsHandler = getEl('wordsForm').listeners['submit'][0];
+  check('deferred: words submit handler registered', typeof wordsHandler === 'function', 'no submit listener');
+  // #76 validation order preserved, without any dictionary wait:
+  // digits-only and café errors still fail fast pre-fetch.
+  getEl('wordsInput').value = '123';
+  getEl('wordsResult').innerHTML = 'STALE';
+  if (wordsHandler) await settleWithin(wordsHandler({ preventDefault() {} }), 'deferred digits-only');
+  check("deferred digits-only #76: error visible, no result",
+    getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent.trim() !== '' &&
+    getEl('wordsResult').innerHTML === '', errState(getEl('wordsError')) + ' ' + getEl('wordsResult').innerHTML);
+  getEl('wordsInput').value = 'café';
+  if (wordsHandler) await settleWithin(wordsHandler({ preventDefault() {} }), 'deferred café');
+  check('deferred café #76/#69: Unsupported error, no result',
+    getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent.includes('Unsupported') &&
+    getEl('wordsResult').innerHTML === '', errState(getEl('wordsError')));
+  check('deferred: fetch still pending after invalid words submits', !fetchSettled, String(fetchSettled));
+  // Valid static conversion renders before the fetch resolves.
+  getEl('wordsInput').value = '55PIZZA';
+  if (wordsHandler) await settleWithin(wordsHandler({ preventDefault() {} }), 'deferred valid words');
+  check('deferred words: 55PIZZA -> 5574992 before fetch resolves',
+    getEl('wordsResult').innerHTML.includes('5574992') && !fetchSettled,
+    getEl('wordsResult').innerHTML + ' fetchSettled=' + fetchSettled);
+  check('deferred words: wordsError cleared',
+    !getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent === '',
+    errState(getEl('wordsError')));
+  // Number panel still awaits the dictionary.
+  getEl('numberInput').value = '9878724665';
+  getEl('numberResult').innerHTML = '';
+  const numHandler = getEl('numberForm').listeners['submit'][0];
+  check('deferred: number submit handler registered', typeof numHandler === 'function', 'no submit listener');
+  let numSettled = false;
+  const numPromise = numHandler ? numHandler({ preventDefault() {} }).then(() => { numSettled = true; }) : Promise.resolve();
+  await flush();
+  check('deferred number: still awaiting dictionary (not settled, no result)',
+    !numSettled && getEl('numberResult').innerHTML === '',
+    'settled=' + numSettled + ' result=' + getEl('numberResult').innerHTML);
+  resolveFetch({ ok: true, status: 200, json: async () => ['school', 'train', 'strain'] });
+  await numPromise;
+  await flush();
+  check('deferred number: 9878724665 -> 9878SCHOOL after fetch resolves',
+    getEl('numberResult').innerHTML.includes('9878SCHOOL'), getEl('numberResult').innerHTML);
 }
 
 (async () => {
@@ -149,6 +247,8 @@ async function validScenario() {
     ok: true, status: 200, json: async () => [],
   }));
   await validScenario();
+  await failedFetchWordsScenario();
+  await deferredFetchScenario();
 
   if (failures.length) {
     console.error('FAIL\n' + failures.join('\n'));

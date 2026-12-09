@@ -42,13 +42,13 @@ function findNumberToCharacterMapping(digit) {
 
 function removeNonAlphaNumeric(input) {
   requireString(input, 'input');
-  // Non-ASCII input can never be a phone number; reject it instead of
-  // silently stripping it into a misleading valid-looking number.
-  if (/[^\x00-\x7F]/.test(input)) {
-    throw new WordifierError(DIGITS_ONLY_MESSAGE);
-  }
-  // mirrors Python's re.sub(r'\W+', '', input) — \w is [A-Za-z0-9_]
-  return input.replace(/[^a-zA-Z0-9_]+/g, '');
+  // Mirrors Python's re.sub(r'\W+', '', input) (#139): \w keeps ASCII
+  // alphanumerics/'_' plus unicode letters/numbers, so non-ASCII
+  // non-word punctuation/whitespace (en-dash U+2013, em-dash+NBSP,
+  // fullwidth hyphen U+FF0D, ZWSP U+200B) is stripped like ASCII
+  // punctuation, while kept unicode letters/digits/'_' survive
+  // cleaning and are rejected by _isValidQuery's digits-only check.
+  return input.replace(/[^\p{L}\p{N}_]+/gu, '');
 }
 
 function stringToNumber(text) {

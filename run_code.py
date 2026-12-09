@@ -3,7 +3,8 @@ To try custom queries
 """
 from pathlib import Path
 
-from  algorithm.wordifier import Wordifier
+from algorithm.wordifier import Wordifier
+
 
 def run_functionalities():
     """

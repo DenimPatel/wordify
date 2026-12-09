@@ -7,9 +7,13 @@ Module provides Wordifier with main functionality:
 from pathlib import Path
 
 from algorithm.dictionary import Dictionary
-from utils.utils import bundled_data_path, ensure_str_type, \
-     find_number_to_character_mapping, \
-     string_to_number, remove_non_alpha_numeric
+from utils.utils import (
+    bundled_data_path,
+    ensure_str_type,
+    find_number_to_character_mapping,
+    remove_non_alpha_numeric,
+    string_to_number,
+)
 
 # Maximum cleaned length accepted by number_to_words/all_wordifications.
 # find_all_combinations materialises 3^n-4^n strings, so unbounded input

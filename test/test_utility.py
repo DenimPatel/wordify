@@ -41,6 +41,26 @@ class TestRemoveNonAlphaNumeric:
         test_string = "--803(345)1645"
         assert remove_non_alpha_numeric(test_string) == "8033451645"
 
+    @staticmethod
+    def test_function4_non_ascii_stripped_and_kept_classes():
+        """
+        #139: Python \\W strips non-ASCII punctuation/whitespace
+        (en-dash, em-dash+NBSP, fullwidth hyphen, ZWSP) but keeps
+        unicode letters/digits and '_' (rejected later by the
+        digits-only validation, #113).
+        """
+        for formatted in (
+            "987\u2013872\u20134665",
+            "(987)\u2014\u00a0872\u20144665",
+            "987\uff0d872\uff0d4665",
+            "987\u200b872\u200b4665",
+        ):
+            assert remove_non_alpha_numeric(formatted) == "9878724665"
+        assert remove_non_alpha_numeric("café") == "café"
+        assert remove_non_alpha_numeric("９８７") == "９８７"
+        assert remove_non_alpha_numeric("²³4567") == "²³4567"
+        assert remove_non_alpha_numeric("987_872") == "987_872"
+
 class TestStringToNumber:
     """
     test function string_to_number

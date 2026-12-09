@@ -19,9 +19,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
@@ -30,14 +30,36 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run tests with coverage gate
         run: pytest -q --cov=algorithm --cov=utils --cov-branch
+      - name: Installed-package smoke check (from /tmp)
+        run: |
+          pip install .
+          cd /tmp
+          python - <<'PY'
+          from pathlib import Path
+
+          import algorithm.wordifier as wordifier_module
+          from algorithm.wordifier import Wordifier
+
+          print(f"wordifier module: {wordifier_module.__file__}")
+          assert "site-packages" in Path(wordifier_module.__file__).as_posix()
+          wordifier = Wordifier()
+          wordifier.load_bundled_dictionary()
+          print(f"number_to_words('9878724665') = "
+                f"{wordifier.number_to_words('9878724665')!r}")
+          assert wordifier.number_to_words('9878724665') == '9878SCHOOL'
+          print(f"words_to_number('9878SCHOOL') = "
+                f"{wordifier.words_to_number('9878SCHOOL')!r}")
+          assert wordifier.words_to_number('9878SCHOOL') == '9878724665'
+          print("installed-package smoke check passed")
+          PY
   js-syntax:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 18
       - name: Syntax-check demo JS

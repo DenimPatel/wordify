@@ -3,9 +3,10 @@
 utility function to perform string manipulation/conversion/modification
 """
 import re
-from functools import lru_cache
+from functools import cache
 from importlib.resources import files as _resource_files
 from pathlib import Path
+
 
 def bundled_data_path(filename):
     """
@@ -49,7 +50,7 @@ def ensure_str_type(value, name):
         raise TypeError(f"{name} must be str, got {type(value).__name__}.")
     return value
 
-@lru_cache(maxsize=None)
+@cache
 def _load_string_to_number_mapping(mapping_path):
     """
     Read and parse the character->number mapping file, cached per
@@ -78,6 +79,11 @@ def read_string_to_number_mapping():
 def remove_non_alpha_numeric(input_string):
     """
     return string by removing non alpha numric characters from it
+
+    Policy (#139, both ports): re \\W strips punctuation/whitespace
+    including non-ASCII (en-dash, NBSP, fullwidth hyphen, ZWSP),
+    while unicode letters/digits and '_' are kept here and rejected
+    later by the digits-only validation (#113).
     """
     ensure_str_type(input_string, "input_string")
     return re.sub(r'\W+', '', input_string)

@@ -265,6 +265,38 @@ class TestWordifier:
         ]
 
     @staticmethod
+    def test_non_ascii_punctuation_whitespace_stripped_like_python(
+        ready_wordifier,
+    ):
+        """
+        Non-ASCII punctuation/whitespace stripped by Python's \\W
+        cleaning (en-dash, em-dash+NBSP, fullwidth hyphen, ZWSP)
+        wordifies in both ports (#139 criterion 1); kept-class
+        inputs (non-ASCII letter, fullwidth digits, '_') still
+        raise the digits-only error (#139 criterion 2 / #113).
+        """
+        formatted_variants = (
+            "987\u2013872\u20134665",
+            "(987)\u2014\u00a0872\u20144665",
+            "987\uff0d872\uff0d4665",
+            "987\u200b872\u200b4665",
+        )
+        for formatted in formatted_variants:
+            assert ready_wordifier.number_to_words(formatted) == \
+                "9878SCHOOL"
+            assert ready_wordifier.all_wordifications(formatted) == [
+                "98STRAIN65", "987TRAIN65", "9878SCHOOL",
+            ]
+        for bad in (
+            "café", "987872466é",
+            "９８７８７２４６６５", "987_872_4665",
+        ):
+            with pytest.raises(ValueError, match="digits"):
+                ready_wordifier.number_to_words(bad)
+            with pytest.raises(ValueError, match="digits"):
+                ready_wordifier.all_wordifications(bad)
+
+    @staticmethod
     def test_find_all_combinations_non_digit_raises_value_error():
         """
         Direct find_all_combinations calls raise ValueError mentioning
