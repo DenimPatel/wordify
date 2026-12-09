@@ -275,6 +275,29 @@ class TestWordifier:
                 Wordifier.find_all_combinations(bad)
 
     @staticmethod
+    def test_words_to_number_non_ascii_letters_raise_value_error(
+        ready_wordifier,
+    ):
+        """
+        Non-ASCII letters are rejected with ValueError naming the
+        unsupported character (#69): no raw KeyError (Python) and
+        no silent pass-through like '223é' (JS wordsToNumber).
+        ASCII behaviour is unchanged (HELLO/18-SUPPORT/
+        803-308-hello covered above and re-checked here).
+        """
+        cases = (("café", "é"), ("É", "É"), ("naïve", "ï"))
+        for bad, char in cases:
+            with pytest.raises(ValueError, match="Unsupported") as exc:
+                ready_wordifier.words_to_number(bad)
+            assert char in str(exc.value)
+            assert not isinstance(exc.value, KeyError)
+        assert ready_wordifier.words_to_number("HELLO") == "43556"
+        assert ready_wordifier.words_to_number(
+            "18-SUPPORT") == "18-7877678"
+        assert ready_wordifier.words_to_number(
+            "803-308-hello") == "803-308-43556"
+
+    @staticmethod
     def test_add_single_word_to_dictionary_pizza_round_trip():
         """
         add_single_word_to_dictionary("pizza") makes 5574992

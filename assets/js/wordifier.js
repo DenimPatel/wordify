@@ -55,6 +55,14 @@ function stringToNumber(text) {
   requireString(text, 'text');
   let ans = '';
   for (const char of text) {
+    // #69: reject non-ASCII letters instead of silently passing
+    // them through (e.g. 'café' -> '223é'). \p{L} mirrors Python's
+    // str.isalpha(); non-letters keep passing through unchanged.
+    if (/[^\x00-\x7F]/.test(char) && /\p{L}/u.test(char)) {
+      throw new WordifierError(
+        "Unsupported character '" + char + "': only ASCII letters (A-Z, a-z) are supported.",
+      );
+    }
     if (/[a-zA-Z]/.test(char)) {
       ans += CHARACTER_TO_NUMBER[char.toUpperCase()];
     } else {

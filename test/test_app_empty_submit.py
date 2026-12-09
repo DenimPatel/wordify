@@ -9,7 +9,9 @@ subsequent valid submit must restore the result and clear the error.
 Also covers #101: an over-limit (cleaned >13) number submit must show
 the limit error fast and clear stale results without waiting on the
 dictionary fetch, while punctuation-heavy valid input (raw >13,
-cleaned <=13) still works.
+cleaned <=13) still works. Also covers #69: a non-ASCII letter in
+Words -> Number shows the Unsupported-character error, clears stale
+results, and never renders a pass-through result such as '223é'.
 """
 
 import shutil
@@ -190,6 +192,27 @@ async function submit(getEl, formId, inputId, value) {
   check('words valid-again: error cleared',
     !getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent === '',
     errState(getEl('wordsError')));
+
+  // #69: non-ASCII letters in Words -> Number show the friendly
+  // Unsupported-character error (not '223é') and clear stale result.
+  for (const [bad, ch] of [['café', 'é'], ['É', 'É'], ['naïve', 'ï']]) {
+    getEl('wordsResult').innerHTML = 'STALE';
+    await submit(getEl, 'wordsForm', 'wordsInput', bad);
+    check('words non-ascii ' + bad + ': result cleared, no pass-through',
+      getEl('wordsResult').innerHTML === '' && !getEl('wordsResult').innerHTML.includes('223'),
+      JSON.stringify(getEl('wordsResult').innerHTML));
+    check('words non-ascii ' + bad + ': Unsupported error naming char',
+      getEl('wordsError').classList.contains('visible') &&
+      getEl('wordsError').textContent.includes('Unsupported') &&
+      getEl('wordsError').textContent.includes(ch),
+      errState(getEl('wordsError')));
+  }
+  await submit(getEl, 'wordsForm', 'wordsInput', '55PIZZA');
+  check('words valid-after-non-ascii: result restored, error cleared',
+    getEl('wordsResult').innerHTML.includes('5574992') &&
+    !getEl('wordsError').classList.contains('visible') &&
+    getEl('wordsError').textContent === '',
+    getEl('wordsResult').innerHTML + ' ' + errState(getEl('wordsError')));
 
   // Whitespace-only submit behaves like empty.
   await submit(getEl, 'wordsForm', 'wordsInput', ' \t ');

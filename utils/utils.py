@@ -49,6 +49,14 @@ def string_to_number(text):
     mapping = read_string_to_number_mapping()
     ans = ""
     for char in text:
+        if char.isalpha() and not char.isascii():
+            # #69: 'é'.isalpha() is True but the mapping is A-Z only;
+            # reject clearly instead of leaking KeyError 'É'.
+            # Mirrored in JS stringToNumber (WordifierError).
+            raise ValueError(
+                f"Unsupported character {char!r}: only ASCII letters "
+                "(A-Z, a-z) are supported."
+            )
         if char.isalpha():
             ans += mapping[char.upper()]
         else:

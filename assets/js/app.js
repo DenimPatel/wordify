@@ -217,8 +217,20 @@ wordsForm.addEventListener('submit', async (e) => {
     showError(wordsError, 'Please enter a word or number.');
     return;
   }
-  const number = Wordifier.wordsToNumber(value);
-  wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
+  try {
+    const number = Wordifier.wordsToNumber(value);
+    wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
+  } catch (err) {
+    // #69: non-ASCII letters now raise from wordsToNumber; show the
+    // friendly WordifierError message instead of an uncaught throw.
+    if (err instanceof WordifierError) {
+      showError(wordsError, err.message || 'Please enter a word or number.');
+    } else {
+      console.error(err);
+      showError(wordsError, 'Please enter a word or number.');
+    }
+    wordsResult.innerHTML = '';
+  }
 });
 
 function escapeHtml(str) {

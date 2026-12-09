@@ -11,7 +11,8 @@
 // node:assert failure exits non-zero.
 //
 // Scope: the canonical parity fixtures mandated by #100, plus
-// representative error behaviour from #68 (Trie backtick), #70
+// representative error behaviour from #68 (Trie backtick), #69
+// (non-ASCII letters), #70
 // (empty/short inputs), #71 (non-string inputs), #73 (max-length
 // guard) and #113 (non-digit inputs). The exhaustive error matrices
 // still live in the pytest JS harnesses (test/test_wordifier_*_js.py,
@@ -163,5 +164,18 @@ for (const bad of nonDigitInputs) {
   expectWordifierError(`allWordifications(${JSON.stringify(bad)})`, () => wordifier.allWordifications(bad), /digits only/);
 }
 expectWordifierError("numberToWords('9871054665')", () => wordifier.numberToWords('9871054665'), /cannot contain 0 or 1/);
+
+// #69: non-ASCII letters in words->number raise WordifierError
+// naming the unsupported character (parity with Python ValueError);
+// no silent pass-through such as '223é'. ASCII behaviour unchanged.
+for (const [bad, char] of [['café', 'é'], ['É', 'É'], ['naïve', 'ï']]) {
+  expectWordifierError(`wordsToNumber(${JSON.stringify(bad)})`, () => Wordifier.wordsToNumber(bad), /Unsupported/);
+  let err;
+  try { Wordifier.wordsToNumber(bad); } catch (e) { err = e; }
+  assert.ok(err && err.message.includes(char), `wordsToNumber(${JSON.stringify(bad)}) should name '${char}': ${err && err.message}`);
+}
+assert.strictEqual(Wordifier.wordsToNumber('HELLO'), '43556');
+assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT'), '18-7877678');
+assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
 
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

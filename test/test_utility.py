@@ -81,6 +81,18 @@ class TestStringToNumber:
         return_val = string_to_number("9XYZ")
         assert return_val == "9999"
 
+    @staticmethod
+    def test_string_to_number_non_ascii_letters_raise_value_error():
+        """
+        Direct helper rejects non-ASCII letters with ValueError
+        naming the character (#69), never raw KeyError from the
+        A-Z-only mapping.
+        """
+        for bad, char in (("café", "é"), ("É", "É"), ("naïve", "ï")):
+            with pytest.raises(ValueError, match="Unsupported") as exc:
+                string_to_number(bad)
+            assert char in str(exc.value)
+
 class TestNonStringInputs:
     """
     Non-str inputs raise TypeError naming str (#71 criterion 1),
