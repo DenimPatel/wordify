@@ -56,29 +56,40 @@ demoTabs.forEach(tab => {
 
 // wordifier setup
 let wordifier = null;
-const DICTIONARY_LOAD_ERROR = 'Dictionary failed to load. Please refresh and try again.';
+// Over file://, fetch('data/words.json') always fails (CORS) and refreshing
+// can never help (#78): skip the fetch and tell the user to serve over http.
+const isFileProtocol = !!(window.location && window.location.protocol === 'file:');
+const DICTIONARY_LOAD_ERROR = isFileProtocol
+  ? "Dictionary failed to load. This demo cannot load its dictionary from file:// — serve this folder over HTTP instead, e.g. run 'python3 -m http.server 8000' in this folder and open http://localhost:8000/."
+  : 'Dictionary failed to load. Please refresh and try again.';
 const NUMBER_INPUT_ERROR = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
-const dictionaryReady = fetch('data/words.json')
-  .then(res => {
-    if (!res.ok) {
-      throw new Error('Failed to load dictionary: HTTP ' + res.status);
-    }
-    return res.json();
-  })
-  .then(words => {
-    if (!Array.isArray(words) || words.length === 0 ||
-        !words.every(word => typeof word === 'string' && /^[a-z]+$/.test(word))) {
-      throw new Error('Failed to load dictionary: unexpected payload');
-    }
-    const trie = new Trie();
-    words.forEach(word => trie.insert(word));
-    wordifier = new Wordifier(trie);
-  })
-  .catch(err => {
-    console.error('Failed to load dictionary', err);
-    showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
-    showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
-  });
+// Deferred so showError/ERROR_INPUTS below are initialized when it runs.
+const dictionaryReady = isFileProtocol
+  ? Promise.resolve().then(() => {
+      showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
+      showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
+    })
+  : fetch('data/words.json')
+      .then(res => {
+        if (!res.ok) {
+          throw new Error('Failed to load dictionary: HTTP ' + res.status);
+        }
+        return res.json();
+      })
+      .then(words => {
+        if (!Array.isArray(words) || words.length === 0 ||
+            !words.every(word => typeof word === 'string' && /^[a-z]+$/.test(word))) {
+          throw new Error('Failed to load dictionary: unexpected payload');
+        }
+        const trie = new Trie();
+        words.forEach(word => trie.insert(word));
+        wordifier = new Wordifier(trie);
+      })
+      .catch(err => {
+        console.error('Failed to load dictionary', err);
+        showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
+        showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
+      });
 
 // Each error element belongs to one input; showing an error marks that
 // input aria-invalid and links hint + error via aria-describedby (#84).
