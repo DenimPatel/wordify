@@ -80,14 +80,41 @@ const dictionaryReady = fetch('data/words.json')
     showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
   });
 
+// Each error element belongs to one input; showing an error marks that
+// input aria-invalid and links hint + error via aria-describedby (#84).
+const ERROR_INPUTS = {
+  numberError: ['numberInput', 'numberHint'],
+  wordsError: ['wordsInput', 'wordsHint'],
+};
+
 function showError(errorEl, message) {
   errorEl.textContent = message;
   errorEl.classList.add('visible');
+  const pair = ERROR_INPUTS[errorEl.id];
+  if (pair) {
+    const input = document.getElementById(pair[0]);
+    if (input) {
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', pair[1] + ' ' + errorEl.id);
+    }
+  }
 }
 
 function clearError(errorEl) {
   errorEl.classList.remove('visible');
   errorEl.textContent = '';
+  const pair = ERROR_INPUTS[errorEl.id];
+  if (pair) {
+    const input = document.getElementById(pair[0]);
+    if (input) {
+      if (typeof input.removeAttribute === 'function') {
+        input.removeAttribute('aria-invalid');
+      } else if (input.attrs) {
+        delete input.attrs['aria-invalid'];
+      }
+      input.setAttribute('aria-describedby', pair[1]);
+    }
+  }
 }
 
 // Number -> Words
