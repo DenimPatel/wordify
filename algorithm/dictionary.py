@@ -43,6 +43,13 @@ class Dictionary:
         Atomic (#120): every line's first token is validated before
         any insert, so an invalid token on any line raises ValueError
         naming that token and leaves the dictionary unchanged.
+
+        Deduplication (#126): a token already in the dictionary --
+        whether inserted earlier via add_single_word, an earlier
+        line of this file, or an earlier load -- is counted once;
+        len() is the number of unique words. Deduplication happens
+        in the insert phase, after validation, so a duplicate valid
+        line never masks an invalid token elsewhere in the file.
         """
         with open(dict_name, encoding='utf-8') as file:
             tokens = []
@@ -60,6 +67,8 @@ class Dictionary:
                         f"Invalid dictionary word {token!r}: "
                         "Trie only supports 'a'-'z'") from None
         for token in tokens:
+            if self.data.search(token):
+                continue
             self.data.insert(token)
             self.total_count = self.total_count + 1
 
@@ -70,12 +79,20 @@ class Dictionary:
         Rejects non-string words (TypeError naming str) and the empty
         string (ValueError) with no state mutation (#120); the Trie
         enforces the same policy.
+
+        Re-adding a word already present is a no-op for the count
+        (#126): len() counts unique words only, so duplicate calls
+        do not inflate it. The search-first check also validates
+        characters (ValueError for tokens outside 'a'-'z', as the
+        Trie insert did) before any mutation.
         """
         if not isinstance(word_to_add, str):
             raise TypeError(
                 f"word_to_add must be str, got {type(word_to_add).__name__}.")
         if not word_to_add:
             raise ValueError("Cannot add an empty word to the dictionary.")
+        if self.data.search(word_to_add):
+            return
         self.data.insert(word_to_add)
         self.total_count = self.total_count + 1
 

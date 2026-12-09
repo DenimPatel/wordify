@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from algorithm.dictionary import Dictionary
+from algorithm.wordifier import Wordifier
 
 DICTIONARY_TXT = (
     Path(__file__).resolve().parent.parent
@@ -235,5 +236,104 @@ class TestDictionary:
             assert dictionary_obj.search("hello") is False
             assert dictionary_obj.search("world") is False
             assert dictionary_obj.search("school") is True
+
+    @staticmethod
+    def test_add_single_word_duplicate_counts_once():
+        """
+        Duplicate add_single_word calls count once (#126 criterion 1):
+        inserting 'hello' three times gives len 1, and a later new
+        word still increments.
+        """
+        dictionary_obj = Dictionary()
+        for _ in range(3):
+            dictionary_obj.add_single_word("hello")
+        assert len(dictionary_obj) == 1
+        assert dictionary_obj.total_count == 1
+        assert dictionary_obj.search("hello") is True
+        dictionary_obj.add_single_word("world")
+        dictionary_obj.add_single_word("hello")
+        assert len(dictionary_obj) == 2
+        assert dictionary_obj.search("world") is True
+
+    @staticmethod
+    def test_dictionary_text_read_duplicate_lines_count_once(tmp_path):
+        """
+        Duplicate loader lines count each word once (#126 criteria
+        1-2) and yield the same searchable set as the deduplicated
+        file.
+        """
+        dup_file = tmp_path / "words_dup.txt"
+        dup_file.write_bytes(b"hello\nhello\nworld\nhello\nworld\n")
+        dedup_file = tmp_path / "words_dedup.txt"
+        dedup_file.write_bytes(b"hello\nworld\n")
+        dup_dictionary = Dictionary()
+        dup_dictionary.add_to_dictionary_from_txt(str(dup_file))
+        dedup_dictionary = Dictionary()
+        dedup_dictionary.add_to_dictionary_from_txt(str(dedup_file))
+        assert len(dup_dictionary) == 2
+        assert dup_dictionary.total_count == 2
+        for word in ("hello", "world", "hell", "worlds", "pizza", ""):
+            is_hello_or_world = word in ("hello", "world")
+            assert dup_dictionary.search(word) is is_hello_or_world
+            assert dup_dictionary.search(word) == dedup_dictionary.search(word)
+        assert dup_dictionary.search_multi_words("helloworld") is True
+        assert dedup_dictionary.search_multi_words("helloworld") is True
+
+    @staticmethod
+    def test_dictionary_text_read_duplicate_of_existing_counts_once(tmp_path):
+        """
+        Loader lines duplicating a pre-existing word (single-insert
+        or earlier loader lines) do not inflate len (#126 criterion 1).
+        """
+        wordlist = tmp_path / "words_overlap.txt"
+        wordlist.write_bytes(b"hello\nworld\nhello\n")
+        dictionary_obj = Dictionary()
+        dictionary_obj.add_single_word("hello")
+        dictionary_obj.add_to_dictionary_from_txt(str(wordlist))
+        assert len(dictionary_obj) == 2
+        assert dictionary_obj.search("hello") is True
+        assert dictionary_obj.search("world") is True
+
+    @staticmethod
+    def test_dictionary_text_read_duplicate_plus_invalid_is_atomic(tmp_path):
+        """
+        Deduplication happens during the validated (#120) load: a
+        file with duplicate valid lines and an invalid token still
+        raises ValueError naming the token and inserts nothing
+        (#126 criterion 2, preserving #120 atomicity).
+        """
+        wordlist = tmp_path / "words_dup_atomic.txt"
+        wordlist.write_bytes(b"hello\nhello\nHELLOworld\nworld\nworld\n")
+        dictionary_obj = Dictionary()
+        dictionary_obj.add_single_word("school")
+        dictionary_obj.add_single_word("school")
+        with pytest.raises(ValueError, match="HELLOworld"):
+            dictionary_obj.add_to_dictionary_from_txt(str(wordlist))
+        assert len(dictionary_obj) == 1
+        assert dictionary_obj.search("hello") is False
+        assert dictionary_obj.search("world") is False
+        assert dictionary_obj.search("school") is True
+        # Not corrupted: the valid duplicates-only load then works.
+        wordlist.write_bytes(b"hello\nhello\nworld\n")
+        dictionary_obj.add_to_dictionary_from_txt(str(wordlist))
+        assert len(dictionary_obj) == 3
+        assert dictionary_obj.search("hello") is True
+        assert dictionary_obj.search("world") is True
+
+    @staticmethod
+    def test_duplicate_words_do_not_duplicate_wordifications():
+        """
+        Regression guard (#126 criterion 3, #20 other half):
+        inserting 'school' twice yields no duplicate results.
+        """
+        wordifier = Wordifier()
+        for word in ("school", "school", "train", "strain"):
+            wordifier.add_single_word_to_dictionary(word)
+        assert len(wordifier.dictionary) == 3
+        assert wordifier.all_wordifications("9878724665") == [
+            "98STRAIN65",
+            "987TRAIN65",
+            "9878SCHOOL",
+        ]
 # TO DO: Add more test cases
  

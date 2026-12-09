@@ -94,7 +94,7 @@ All wordification for Number:  9878724665
 ## Assumptions:
 - For `number_to_words` / `all_wordifications`, after punctuation is removed, the cleaned number must be 3 to 13 digits long (`MAX_NUMBER_LENGTH = 13` in `algorithm/wordifier.py` is the enforced maximum). Inputs cleaning to fewer than 3 or more than 13 characters, or containing non-digit characters, raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1 (such inputs raise `ValueError`).
-- Dictionary may contain duplicate words
+- Dictionary deduplicates words: `len(Dictionary)` counts each unique word once, so duplicate `add_single_word` calls or duplicate loader lines do not increase the count. The bundled dictionary has no duplicates and loads as 5459 unique words; duplicate words never produce duplicate wordification results.
 
 ## Contributing
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
