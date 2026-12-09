@@ -88,7 +88,11 @@ numberForm.addEventListener('submit', async (e) => {
     return;
   }
   const value = numberInput.value.trim();
-  if (!value) return;
+  if (!value) {
+    numberResult.innerHTML = '';
+    showError(numberError, 'Please enter a phone number.');
+    return;
+  }
   try {
     const best = wordifier.numberToWords(value);
     const all = wordifier.allWordifications(value);
@@ -127,7 +131,11 @@ wordsForm.addEventListener('submit', async (e) => {
     return;
   }
   const value = wordsInput.value.trim();
-  if (!value) return;
+  if (!value) {
+    wordsResult.innerHTML = '';
+    showError(wordsError, 'Please enter a word or number.');
+    return;
+  }
   const number = Wordifier.wordsToNumber(value);
   wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
 });
