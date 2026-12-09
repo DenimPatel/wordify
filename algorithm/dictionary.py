@@ -32,12 +32,20 @@ class Dictionary:
         """
         Import information from txt file
         which contains words in each line
+
+        Blank/whitespace-only lines are skipped, so CRLF files and
+        trailing blank lines load like LF files (issue #72). Only
+        the first token of each line is inserted, verbatim: tokens
+        outside 'a'-'z' (e.g. uppercase) raise ValueError from the
+        Trie, per the documented #9 case policy.
         """
-        with open(dict_name) as file:
+        with open(dict_name, encoding='utf-8') as file:
             for line in file:
-                if len(line) > 1:
-                    self.data.insert(line.split()[0])
-                    self.total_count = self.total_count + 1
+                parts = line.split()
+                if not parts:
+                    continue
+                self.data.insert(parts[0])
+                self.total_count = self.total_count + 1
 
     def add_single_word(self, word_to_add):
         """

@@ -1,0 +1,16 @@
+# Coverage gate for the Python library (#66).
+# Baseline measured 2026-12-09: 81 passed, algorithm/ + utils/ at 99.61%
+# line+branch (only partial branch: algorithm/dictionary.py:38->37;
+# algorithm/wordifier.py 100% branch per #62). The 95% gate sits below
+# that baseline: it tolerates the known partial branch but fails on a
+# material drop. test/ and run_code.py are out of scope (not in source).
+[run]
+source =
+    algorithm
+    utils
+branch = True
+
+[report]
+fail_under = 95
+show_missing = True
+precision = 2

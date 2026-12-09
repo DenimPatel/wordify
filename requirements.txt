@@ -1,1 +1,4 @@
 pytest==9.2.0
+# pytest-cov provides --cov/--cov-branch/--cov-fail-under for the #66 gate;
+# it pulls in coverage.
+pytest-cov==7.1.0
