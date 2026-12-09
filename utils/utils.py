@@ -3,9 +3,10 @@
 utility function to perform string manipulation/conversion/modification
 """
 import re
-from functools import lru_cache
+from functools import cache
 from importlib.resources import files as _resource_files
 from pathlib import Path
+
 
 def bundled_data_path(filename):
     """
@@ -49,7 +50,7 @@ def ensure_str_type(value, name):
         raise TypeError(f"{name} must be str, got {type(value).__name__}.")
     return value
 
-@lru_cache(maxsize=None)
+@cache
 def _load_string_to_number_mapping(mapping_path):
     """
     Read and parse the character->number mapping file, cached per

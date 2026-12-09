@@ -89,10 +89,9 @@ class Trie:
             if not current_node.children[index]:
                 return False
             current_node = current_node.children[index]
-            if current_node.is_end_of_the_word:
-                if level != length-1:
-                    temp_ans = self.search_multi_words(key[level+1:])
-                    if temp_ans:
-                        return True
+            if current_node.is_end_of_the_word and level != length-1:
+                temp_ans = self.search_multi_words(key[level+1:])
+                if temp_ans:
+                    return True
         # (current_node != None and current_node.is_end_of_the_word) or temp_ans
         return current_node.is_end_of_the_word if current_node is not None else temp_ans

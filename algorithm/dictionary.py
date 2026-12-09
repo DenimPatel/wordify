@@ -8,6 +8,7 @@ Methods:
 """
 from algorithm.trie import Trie
 
+
 class Dictionary:
     """
     Dictionary DS
