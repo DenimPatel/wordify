@@ -150,6 +150,17 @@ class Wordifier:
         """
         self.dictionary.add_single_word(word)
 
+    def remove_single_word_from_dictionary(self, word):
+        """
+        Remove single word from the dictionary (#188 blocklist).
+
+        Returns True if the word was present (and is now excluded
+        from search/wordification), False if absent. Same TypeError/
+        ValueError validation as add_single_word_to_dictionary, with
+        no state mutation on rejection.
+        """
+        return self.dictionary.remove_single_word(word)
+
     def check_words_against_dictionary(self, all_combinations):
         """
         Return all the combinations which are present in a Number

@@ -69,6 +69,36 @@ class Trie:
             current_node = current_node.children[index]
         current_node.is_end_of_the_word = True
 
+    def remove(self, key):
+        """
+        Remove a word from the Trie, returning True if it was present.
+
+        Validation mirrors insert (#188): non-string keys raise
+        TypeError and empty/invalid keys raise ValueError before any
+        node is touched. Removal clears only the end-of-word flag:
+        shared prefixes stay intact (removing 'car' keeps 'card'
+        searchable), and removing an absent word (missing path or a
+        non-word prefix such as 'ca') returns False with no mutation.
+        Physical node pruning is intentionally not done; stale nodes
+        are inert because every lookup checks the end-of-word flag.
+        """
+        if not isinstance(key, str):
+            raise TypeError(
+                f"Trie.remove key must be str, got {type(key).__name__}.")
+        if not key:
+            raise ValueError("Cannot remove an empty string from the Trie.")
+        for character in key:
+            self.char_to_index(character)
+        current_node = self.root
+        for index in (self.char_to_index(c) for c in key):
+            if not current_node.children[index]:
+                return False
+            current_node = current_node.children[index]
+        if not current_node.is_end_of_the_word:
+            return False
+        current_node.is_end_of_the_word = False
+        return True
+
     def search(self, key):
         """
         Search whether key is present in the Trie or not

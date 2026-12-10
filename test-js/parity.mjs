@@ -233,4 +233,36 @@ assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
   assert.strictEqual(helloTrie.searchMultiWords('helloworldx'), false);
 }
 
+// #188: word removal/blocklist. Fresh tries only (shared fixture trie
+// above stays untouched). Mirrors test/test_word_removal.py exactly:
+// remove present/absent/prefix, segmentation reflects removal, and
+// removing 'school' changes the canonical best match to STRAIN.
+{
+  const rmTrie = new Trie();
+  for (const word of ['car', 'card', 'cat', 'dog']) rmTrie.insert(word);
+  assert.strictEqual(rmTrie.remove('car'), true);
+  assert.strictEqual(rmTrie.search('car'), false);
+  assert.strictEqual(rmTrie.search('card'), true);
+  assert.strictEqual(rmTrie.searchMultiWords('card'), true);
+  assert.strictEqual(rmTrie.searchMultiWords('car'), false);
+  assert.strictEqual(rmTrie.remove('car'), false);
+  assert.strictEqual(rmTrie.remove('ca'), false);
+  assert.strictEqual(rmTrie.search('card'), true);
+  assert.strictEqual(rmTrie.remove('dog'), true);
+  assert.strictEqual(rmTrie.remove('cat'), true);
+  rmTrie.insert('car');
+  assert.strictEqual(rmTrie.search('car'), true);
+  assert.throws(() => rmTrie.remove(''), /Cannot remove an empty string/);
+  assert.throws(() => rmTrie.remove('ab`'), /Invalid character/);
+  assert.throws(() => rmTrie.remove(5), /Trie\.remove key must be a string/);
+
+  const schoolTrie = new Trie();
+  for (const word of words) schoolTrie.insert(word);
+  const schoolWordifier = new Wordifier(schoolTrie);
+  assert.strictEqual(schoolWordifier.numberToWords('9878724665'), '9878SCHOOL');
+  assert.strictEqual(schoolWordifier.removeSingleWordFromDictionary('school'), true);
+  assert.strictEqual(schoolWordifier.numberToWords('9878724665'), '98STRAIN65');
+  assert.strictEqual(schoolWordifier.removeSingleWordFromDictionary('school'), false);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

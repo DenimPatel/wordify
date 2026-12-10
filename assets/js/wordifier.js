@@ -123,6 +123,13 @@ class Wordifier {
     return true;
   }
 
+  // Blocklist removal (#188), mirroring Python
+  // Wordifier.remove_single_word_from_dictionary: returns true when
+  // the word was present (now excluded from search), false if absent.
+  removeSingleWordFromDictionary(word) {
+    return this.trie.remove(word);
+  }
+
   checkWordsAgainstDictionary(allCombinations) {
     const foundWords = [];
     for (const combination of allCombinations) {
