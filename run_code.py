@@ -1,32 +1,12 @@
 """
-To try custom queries
+Runnable entry point kept for backwards compatibility (#36).
+
+The example itself lives in examples/basic.py; this shim delegates
+to its main() so existing ``python run_code.py`` invocations keep
+working with byte-identical stdout (pinned by
+test/test_run_code_smoke.py).
 """
-from algorithm.wordifier import Wordifier
-
-
-def run_functionalities():
-    """
-    Uses Wordifier and perfroms 3 functionality
-    1. Words to number
-    2. Number to words
-    3. All wordification
-    """
-    # One-call factory (#176): bundled dictionary loaded, cwd-independent.
-    wordifier = Wordifier.with_bundled_dictionary()
-
-    # Functionality 1: Words to Number
-    query_srting = "9878SCHOOL"
-    number = wordifier.words_to_number(query_srting)
-    print("\nWords to number: Query: ", query_srting, "Response: ", number, "\n")
-
-    #Functionaliry 3: Number to Words
-    response = wordifier.number_to_words(number)
-    print("Number to words: Query: ", number, "Response: ", response, "\n")
-
-    # Functionality 2: All wordification
-    response = wordifier.all_wordifications(number)
-    print("All wodification for Number: ", number)
-    print(response, "\n")
+from examples.basic import main
 
 if __name__ == "__main__":
-    run_functionalities()
+    main()
