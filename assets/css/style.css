@@ -260,6 +260,11 @@ nav.links a:hover::after{width:100%;}
 .batch-list li{margin:4px 0;}
 .batch-error{color:#B3432B;font-weight:600;}
 .word-check-form{margin-top:26px;}
+.match-highlight{background:var(--accent-tint);color:var(--accent-ink);border-radius:4px;padding:0 2px;font-weight:700;}
+.match-len{color:var(--muted);font-size:12px;font-weight:700;}
+.all-filter-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;}
+.all-filter-row[hidden]{display:none;}
+.all-filter-input{flex:1 1 180px;}
 .compare-tray{margin-top:18px;}
 .compare-title{font-weight:700;margin:0 0 10px;}
 .compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}

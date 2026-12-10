@@ -308,6 +308,7 @@ function bestWordificationFromAll(all) {
 const RESULTS_PAGE_SIZE = 20;
 let lastNumberSearch = null;
 let shownOthersCount = 0;
+let allFilterText = '';
 function renderNumberResults(focusAfter) {
   if (!lastNumberSearch) return;
   const best = lastNumberSearch.best;
@@ -319,14 +320,34 @@ function renderNumberResults(focusAfter) {
     html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(best)}" aria-label="Copy ${escapeHtml(best)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(best)}">Pin to compare</button>`;
   }
   if (others.length > 0) {
-    html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
-    const visible = others.slice(0, shownOthersCount);
-    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(w)}" aria-label="Pin ${escapeHtml(w)} to compare">Pin</button>`).join('')}</div>`;
-    const remaining = others.length - visible.length;
+    // Display sorting (#164): presentation only — matched-word length
+    // descending, generation order as tiebreak; the best match above
+    // and copy/export payloads keep computation order. Filter (#164)
+    // narrows by substring before paging; label keeps the full total.
+    const decorated = others.map((w, idx) => {
+      const m = /[A-Za-z]+/.exec(w);
+      return { w, idx, len: m ? m[0].length : 0, start: m ? m.index : 0, run: m ? m[0] : '' };
+    });
+    const filtered = allFilterText
+      ? decorated.filter(d => d.w.toLowerCase().includes(allFilterText))
+      : decorated;
+    const sorted = filtered.slice().sort((a, b) => (b.len - a.len) || (a.idx - b.idx));
+    const labelSuffix = allFilterText ? ' · ' + filtered.length + ' matching' : '';
+    html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})${labelSuffix}</div>`;
+    const visible = sorted.slice(0, shownOthersCount);
+    html += `<div class="all-results">${visible.map(d => {
+      const highlighted = escapeHtml(d.w.slice(0, d.start)) +
+        '<span class="match-highlight">' + escapeHtml(d.run) + '</span>' +
+        escapeHtml(d.w.slice(d.start + d.run.length));
+      return `<span class="chip">${highlighted}</span><span class="match-len">(${d.len})</span><button type="button" class="copy-btn" data-copy="${escapeHtml(d.w)}" aria-label="Copy ${escapeHtml(d.w)}">Copy</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(d.w)}" aria-label="Pin ${escapeHtml(d.w)} to compare">Pin</button>`;
+    }).join('')}</div>`;
+    const remaining = sorted.length - visible.length;
     if (remaining > 0) {
       html += '<button type="button" class="copy-btn show-more-btn" id="showMoreResults" data-show-more="1">Show more (' + remaining + ' more)</button>';
     }
   }
+  const allFilterRow = document.getElementById('allFilterRow');
+  if (allFilterRow) allFilterRow.hidden = !(others.length > 8);
   if (best || others.length > 0) {
     html += '<div class="export-row">' +
       '<button type="button" class="copy-btn" data-export="copy-all">Copy all</button>' +
@@ -335,6 +356,18 @@ function renderNumberResults(focusAfter) {
   }
   numberResult.innerHTML = html;
   if (focusAfter) focusResultRegion(numberResult);
+}
+
+// Live All-matches filter (#164): the input lives outside the
+// re-rendered result region, so typing never loses focus; filtering
+// resets paging to the first page of matches.
+const allFilterInput = document.getElementById('allFilterInput');
+if (allFilterInput) {
+  allFilterInput.addEventListener('input', () => {
+    allFilterText = String(allFilterInput.value || '').trim().toLowerCase();
+    shownOthersCount = RESULTS_PAGE_SIZE;
+    renderNumberResults(false);
+  });
 }
 
 let numberSearchSeq = 0;
@@ -409,6 +442,9 @@ async function runNumberSearch(options) {
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
+    allFilterText = '';
+    const allFilterInputEl = document.getElementById('allFilterInput');
+    if (allFilterInputEl) allFilterInputEl.value = '';
     shareState.q = value; updateShareUrl();
     recordRecent(RECENTS_NUMBER_KEY, value);
     renderNumberResults(focusAfter);
@@ -1156,7 +1192,7 @@ async function copyResultText(text, announcement) {
   return copied;
 }
 // Full-set export (#172): the searched number as header line, then
-// best match followed by every other match in display order (all of
+// best match followed by every other match in generation order (all of
 // them, not just the rendered page). Text/blob APIs only — results
 // never flow through unescaped innerHTML.
 function numberExportText() {
