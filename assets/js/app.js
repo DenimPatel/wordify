@@ -327,8 +327,11 @@ function renderNumberResults(focusAfter) {
   if (focusAfter) focusResultRegion(numberResult);
 }
 
-numberForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+let numberSearchSeq = 0;
+async function runNumberSearch(options) {
+  const focusAfter = !!(options && options.focusAfter);
+  const live = !!(options && options.live);
+  const seq = ++numberSearchSeq;
   clearError(numberError);
   lastNumberSearch = null;
   updateNumberCounter();
@@ -354,18 +357,18 @@ numberForm.addEventListener('submit', async (e) => {
     return;
   }
   setNumberBusy(true, 'Loading dictionary…');
-  await dictionaryReady;
-  if (!wordifier) {
-    clearNumberBusy();
-    showError(numberError, DICTIONARY_LOAD_ERROR);
-    return;
-  }
-  if (!value) {
-    clearNumberBusy();
-    numberResult.innerHTML = '';
-    showError(numberError, 'Please enter a phone number.');
-    return;
-  }
+  try {
+    await dictionaryReady;
+    if (seq !== numberSearchSeq) return; // stale live result (#154)
+    if (!wordifier) {
+      showError(numberError, DICTIONARY_LOAD_ERROR);
+      return;
+    }
+    if (!value) {
+      numberResult.innerHTML = '';
+      if (!live) showError(numberError, 'Please enter a phone number.');
+      return;
+    }
   try {
     const all = wordifier.allWordifications(value);
     const best = bestWordificationFromAll(all);
@@ -383,18 +386,15 @@ numberForm.addEventListener('submit', async (e) => {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
       numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
-      clearNumberBusy();
-      focusResultRegion(numberResult);
+      if (focusAfter) focusResultRegion(numberResult);
       return;
     }
     // Best match is shown once above (#80): exclude it from All.
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
-    renderNumberResults(true);
-    clearNumberBusy();
+    renderNumberResults(focusAfter);
   } catch (err) {
-    clearNumberBusy();
     if (err instanceof WordifierError) {
       showError(numberError, err.message || NUMBER_INPUT_ERROR);
     } else {
@@ -403,6 +403,26 @@ numberForm.addEventListener('submit', async (e) => {
     }
     numberResult.innerHTML = '';
   }
+  } finally {
+    if (seq === numberSearchSeq) clearNumberBusy();
+  }
+}
+
+numberForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await runNumberSearch({ focusAfter: true, live: false });
+});
+
+// Live conversion while typing (#154): debounced Number searches
+// (the >13 fast-reject inside runNumberSearch still runs before any
+// dictionary wait). Live runs never steal focus (#169) and stale
+// results are dropped via the sequence guard in runNumberSearch.
+let numberLiveTimer = null;
+numberInput.addEventListener('input', () => {
+  if (numberLiveTimer) clearTimeout(numberLiveTimer);
+  numberLiveTimer = setTimeout(() => {
+    runNumberSearch({ focusAfter: false, live: true });
+  }, 300);
 });
 
 // Words -> Number
@@ -427,8 +447,9 @@ function asciiPreviewFor(value) {
   }
 }
 
-wordsForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+async function runWordsConversion(options) {
+  const focusAfter = !!(options && options.focusAfter);
+  const live = !!(options && options.live);
   try {
     clearError(wordsError);
     // Demo-level validation (#76) runs first, and there is no
@@ -446,7 +467,7 @@ wordsForm.addEventListener('submit', async (e) => {
     const value = (typeof rawValue === 'string' ? rawValue : String(rawValue ?? '')).trim();
     if (!value) {
       wordsResult.innerHTML = '';
-      showError(wordsError, 'Please enter a word or number.');
+      if (!live) showError(wordsError, 'Please enter a word or number.');
       return;
     }
     // Characters outside letters/digits/space/'()'-'/'.' are rejected
@@ -487,7 +508,7 @@ wordsForm.addEventListener('submit', async (e) => {
         ? '<a class="result-number" href="tel:' + escapeHtml(telDigits) + '" aria-label="Call ' + escapeHtml(displayNumber) + '">' + escapeHtml(displayNumber) + '</a>'
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
       wordsResult.innerHTML = '<span class="visually-hidden">Converted to ' + escapeHtml(digitsOnly) + '.</span>' + `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
-      focusResultRegion(wordsResult);
+      if (focusAfter) focusResultRegion(wordsResult);
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
@@ -518,6 +539,22 @@ wordsForm.addEventListener('submit', async (e) => {
     }
     wordsResult.innerHTML = '';
   }
+}
+
+wordsForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await runWordsConversion({ focusAfter: true, live: false });
+});
+
+// Live conversion while typing (#154): debounced, and still ungated
+// by the dictionary (#138 — wordsToNumber is static). Live runs
+// never steal focus (#169).
+let wordsLiveTimer = null;
+wordsInput.addEventListener('input', () => {
+  if (wordsLiveTimer) clearTimeout(wordsLiveTimer);
+  wordsLiveTimer = setTimeout(() => {
+    runWordsConversion({ focusAfter: false, live: true });
+  }, 300);
 });
 
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
