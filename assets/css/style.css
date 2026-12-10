@@ -373,3 +373,15 @@ footer{padding:36px 0;}
   }
   .reveal{opacity:1;transform:none;}
 }
+/* Print (#192): only the active demo panel, its inputs (browsers
+   print field values) and results — no chrome, animation or chips. */
+@media print{
+  body{background:#fff;}
+  header,footer,.hero,#how,#faq,#contact,.demo-tabs,.example-chips,.recent-block,.skip-link,.trie-demo,.copy-btn,.export-row,.show-more-btn,.dictionary-retry,.demo-error,.batch-block textarea,.batch-block button{min-height:0;display:none !important;}
+  .demo-panel{display:none;}
+  .demo-panel.active{display:block;}
+  .demo-card{box-shadow:none;border:none;padding:0;}
+  .demo-result{border-top:none;}
+  .reveal{opacity:1 !important;transform:none !important;}
+  a[href^="tel:"]{color:#000;text-decoration:none;}
+}

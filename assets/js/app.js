@@ -748,6 +748,18 @@ if (batchRunBtn) {
   batchRunBtn.addEventListener('click', () => { runBatchConversion(); });
 }
 
+// Print buttons (#192): delegate to the browser print pipeline; the
+// @media print stylesheet keeps only the active panel and results.
+function wirePrint(buttonId) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    if (window && typeof window.print === 'function') window.print();
+  });
+}
+wirePrint('numberPrint');
+wirePrint('wordsPrint');
+
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
 function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
