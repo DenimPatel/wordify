@@ -306,4 +306,27 @@ assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
     /digits only.*\(found 'a' at cleaned position 3 of '98a72'\)/);
 }
 
+// #180: opt-in ranked results. Mirrors test/test_ranked_wordifications.py:
+// stable length-desc order (STRAIN before SCHOOL on the tie), limit +
+// minimum-length filtering, identical validation messages.
+{
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665')),
+    ['98STRAIN65', '9878SCHOOL', '987TRAIN65']);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665', { limit: 2 })),
+    ['98STRAIN65', '9878SCHOOL']);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665', { minWordLength: 6 })),
+    ['98STRAIN65', '9878SCHOOL']);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665', { minWordLength: 7 })), []);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('2222222')), []);
+  assert.strictEqual(wordifier.numberToWords('9878724665'), '9878SCHOOL');
+  expectWordifierError('ranked limit type', () =>
+    wordifier.rankedWordifications('9878724665', { limit: '2' }), /limit must be an integer or None\./);
+  expectWordifierError('ranked limit positive', () =>
+    wordifier.rankedWordifications('9878724665', { limit: 0 }), /limit must be a positive integer or None\./);
+  expectWordifierError('ranked min length type', () =>
+    wordifier.rankedWordifications('9878724665', { minWordLength: 1.5 }), /min_word_length must be an integer\./);
+  expectWordifierError('ranked min length positive', () =>
+    wordifier.rankedWordifications('9878724665', { minWordLength: 0 }), /min_word_length must be a positive integer\./);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

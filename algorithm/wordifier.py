@@ -4,6 +4,7 @@ Module provides Wordifier with main functionality:
     all possible wordification of given phone number
     convert wordified number to phone number
 """
+import re
 from importlib.metadata import version as _dist_version
 from pathlib import Path
 
@@ -22,6 +23,8 @@ from utils.utils import (
 # 7246837468468, ~1s) while failing fast beyond it. words_to_number is
 # linear and intentionally unbounded.
 MAX_NUMBER_LENGTH = 13
+
+_LETTER_RUN = re.compile(r"[A-Za-z]+")
 
 # Installed distribution version (#190); falls back to the pyproject
 # version for source checkouts that are not installed. Single source:
@@ -200,6 +203,43 @@ class Wordifier:
         if output_case == "lower":
             result = result.lower()
         return result
+
+    def ranked_wordifications(self, number, limit=None, min_word_length=1):
+        """
+        Return wordifications ranked by matched-word quality (#180).
+
+        Opt-in convenience over all_wordifications(): duplicates are
+        removed (first occurrence kept), results shorter than
+        ``min_word_length`` matched letters are filtered out, and the
+        rest are sorted by matched-word length descending with
+        stable generation order as the tiebreak, then truncated to
+        ``limit``. This deliberately differs from number_to_words
+        tie-breaking (later candidate wins there); the defaults of
+        both existing methods are unchanged. Frequency-based ranking
+        remains #46's open question — length is the documented
+        opt-in criterion here.
+        """
+        ensure_str_type(number, "number")
+        if limit is not None:
+            if isinstance(limit, bool) or not isinstance(limit, int):
+                raise TypeError("limit must be an integer or None.")
+            if limit < 1:
+                raise ValueError("limit must be a positive integer or None.")
+        if isinstance(min_word_length, bool) or not isinstance(min_word_length, int):
+            raise TypeError("min_word_length must be an integer.")
+        if min_word_length < 1:
+            raise ValueError("min_word_length must be a positive integer.")
+        unique = list(dict.fromkeys(self.all_wordifications(number)))
+
+        def matched_length(ans):
+            match = _LETTER_RUN.search(ans)
+            return len(match.group(0)) if match else 0
+
+        ranked = [ans for ans in unique if matched_length(ans) >= min_word_length]
+        ranked.sort(key=lambda ans: -matched_length(ans))
+        if limit is not None:
+            ranked = ranked[:limit]
+        return ranked
 
 
     def add_words_to_dictionary(self, filename):
