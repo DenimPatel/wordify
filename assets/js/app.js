@@ -848,6 +848,41 @@ if (copyLinkBtn) {
   });
 }
 
+// Keyboard shortcuts (#196): Alt+1 / Alt+2 jump to the Number / Words
+// inputs from anywhere except while already typing in a field (so
+// typing is never hijacked); Escape in an input returns focus to
+// that panel's tab. No conflict with tablist Arrow/Home/End handling,
+// which lives on the tab elements themselves.
+function focusDemoInput(which) {
+  const tabId = which === 'words' ? 'tab-words' : 'tab-number';
+  const tab = demoTabs.find(t => t.id === tabId);
+  if (tab) activateDemoTab(tab);
+  const input = which === 'words' ? wordsInput : numberInput;
+  if (input && typeof input.focus === 'function') input.focus();
+}
+document.addEventListener('keydown', (e) => {
+  const target = e && e.target;
+  const tag = target && target.tagName ? String(target.tagName).toUpperCase() : '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
+    !!(target && target.isContentEditable);
+  if (e.key === 'Escape') {
+    if (typing && (target === numberInput || target === wordsInput)) {
+      const tab = document.getElementById(target === numberInput ? 'tab-number' : 'tab-words');
+      if (tab && typeof tab.focus === 'function') tab.focus();
+      else if (typeof target.blur === 'function') target.blur();
+    }
+    return;
+  }
+  if (!e.altKey || typing) return;
+  if (e.code === 'Digit1' || e.code === 'Numpad1') {
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    focusDemoInput('number');
+  } else if (e.code === 'Digit2' || e.code === 'Numpad2') {
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    focusDemoInput('words');
+  }
+});
+
 // Text-size preference (#195): Standard/Large persisted on-device.
 // First visit follows the standard default; the choice survives
 // reloads and never changes colours (contrast pairs untouched).
