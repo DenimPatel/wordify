@@ -72,7 +72,8 @@
       <div class="demo-card reveal">
         <label class="demo-label" for="numberInput">Phone number</label>
         <form class="demo-form" id="numberForm">
-          <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" aria-describedby="numberHint" value="9878724665">
+          <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" autocomplete="tel" aria-describedby="numberHint" value="9878724665">
+          <button type="button" class="btn btn-ghost" id="numberClear" aria-label="Clear phone number">Clear</button>
           <button type="submit" class="btn btn-primary">Wordify</button>
         </form>
         <div class="demo-error" id="numberError" role="alert"></div>
@@ -94,7 +95,8 @@
       <div class="demo-card reveal">
         <label class="demo-label" for="wordsInput">Word or number</label>
         <form class="demo-form" id="wordsForm">
-          <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" aria-describedby="wordsHint" value="9878SCHOOL">
+          <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" aria-describedby="wordsHint" value="9878SCHOOL">
+          <button type="button" class="btn btn-ghost" id="wordsClear" aria-label="Clear word or number">Clear</button>
           <button type="submit" class="btn btn-primary">Convert</button>
         </form>
         <div class="demo-error" id="wordsError" role="alert"></div>

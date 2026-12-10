@@ -298,6 +298,21 @@ wordsForm.addEventListener('submit', async (e) => {
   }
 });
 
+// Clear/reset buttons (#168): wipe input, error and result, then refocus
+// the input. Buttons are type="button" in markup, so clear never submits.
+function wireClear(buttonId, inputEl, errorEl, resultEl) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    inputEl.value = '';
+    clearError(errorEl);
+    resultEl.innerHTML = '';
+    inputEl.focus();
+  });
+}
+wireClear('numberClear', numberInput, numberError, numberResult);
+wireClear('wordsClear', wordsInput, wordsError, wordsResult);
+
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
