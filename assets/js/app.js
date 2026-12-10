@@ -386,6 +386,7 @@ async function runNumberSearch(options) {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
       numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
+      recordRecent(RECENTS_NUMBER_KEY, value);
       if (focusAfter) focusResultRegion(numberResult);
       return;
     }
@@ -393,6 +394,7 @@ async function runNumberSearch(options) {
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
+    recordRecent(RECENTS_NUMBER_KEY, value);
     renderNumberResults(focusAfter);
   } catch (err) {
     if (err instanceof WordifierError) {
@@ -509,6 +511,7 @@ async function runWordsConversion(options) {
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
       wordsResult.innerHTML = '<span class="visually-hidden">Converted to ' + escapeHtml(digitsOnly) + '.</span>' + `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
       if (focusAfter) focusResultRegion(wordsResult);
+      recordRecent(RECENTS_WORDS_KEY, value);
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
@@ -556,6 +559,92 @@ wordsInput.addEventListener('input', () => {
     runWordsConversion({ focusAfter: false, live: true });
   }, 300);
 });
+
+// Recent searches on-device (#162): last 10 submitted queries per
+// panel, stored only in localStorage — nothing leaves the device.
+// Storage failures (private mode, quota, no localStorage) degrade
+// silently to no-history; rendering always uses escapeHtml.
+const RECENTS_NUMBER_KEY = 'wordify.recents.number.v1';
+const RECENTS_WORDS_KEY = 'wordify.recents.words.v1';
+function loadStoredList(key) {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed.filter(v => typeof v === 'string') : [];
+  } catch (_) {
+    return [];
+  }
+}
+function saveStoredList(key, list) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(key, JSON.stringify(list));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function recordRecent(key, value) {
+  if (!value) return;
+  const list = loadStoredList(key).filter(v => v !== value);
+  list.unshift(value);
+  saveStoredList(key, list.slice(0, 10));
+  renderRecents();
+}
+function recentChipHtml(panel, value) {
+  return '<button type="button" class="example-chip recent-chip" data-recent-run="' + escapeHtml(value) + '">' + escapeHtml(value) + '</button>' +
+    '<button type="button" class="recent-remove" data-recent-remove="' + escapeHtml(value) + '" aria-label="Remove ' + escapeHtml(value) + ' from recent searches">×</button>';
+}
+function renderRecentList(panel, key, listId, blockId) {
+  const listEl = document.getElementById(listId);
+  const block = document.getElementById(blockId);
+  if (!listEl) return;
+  const list = loadStoredList(key);
+  listEl.innerHTML = list.map(v => recentChipHtml(panel, v)).join('');
+  if (block) block.hidden = list.length === 0;
+}
+function renderRecents() {
+  renderRecentList('number', RECENTS_NUMBER_KEY, 'numberRecents', 'numberRecentsBlock');
+  renderRecentList('words', RECENTS_WORDS_KEY, 'wordsRecents', 'wordsRecentsBlock');
+}
+function storedListButton(target, datasetKey, selector) {
+  if (target.dataset && typeof target.dataset[datasetKey] === 'string') return target;
+  if (typeof target.closest === 'function') return target.closest(selector);
+  return null;
+}
+function wireRecentList(listId, key, inputEl, formEl) {
+  const listEl = document.getElementById(listId);
+  if (!listEl) return;
+  listEl.addEventListener('click', (e) => {
+    const target = e && e.target;
+    if (!target) return;
+    const runBtn = storedListButton(target, 'recentRun', '[data-recent-run]');
+    if (runBtn) {
+      runDemoValue(inputEl, formEl, runBtn.dataset.recentRun);
+      return;
+    }
+    const removeBtn = storedListButton(target, 'recentRemove', '[data-recent-remove]');
+    if (removeBtn) {
+      saveStoredList(key, loadStoredList(key).filter(v => v !== removeBtn.dataset.recentRemove));
+      renderRecents();
+    }
+  });
+}
+function wireClearHistory(buttonId, key) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    saveStoredList(key, []);
+    renderRecents();
+    announceCopyStatus('Recent searches cleared.');
+  });
+}
+wireRecentList('numberRecents', RECENTS_NUMBER_KEY, numberInput, numberForm);
+wireRecentList('wordsRecents', RECENTS_WORDS_KEY, wordsInput, wordsForm);
+wireClearHistory('numberRecentsClear', RECENTS_NUMBER_KEY);
+wireClearHistory('wordsRecentsClear', RECENTS_WORDS_KEY);
+renderRecents();
 
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.

@@ -219,6 +219,19 @@ nav.links a:hover::after{width:100%;}
 .show-more-btn{margin-left:0;margin-top:14px;}
 .export-row{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;}
 .export-row .copy-btn{margin-left:0;}
+.recent-block{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.recent-block[hidden]{display:none;}
+.recent-remove{
+  min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink-soft);font-weight:700;font-size:15px;cursor:pointer;
+}
+.recent-remove:hover{background:var(--accent-tint);border-color:var(--accent);color:var(--accent-ink);}
+.recent-clear{
+  min-height:44px;padding:10px 12px;border:none;background:none;cursor:pointer;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-weight:700;font-size:13px;color:var(--muted);text-decoration:underline;
+}
+.recent-clear:hover{color:#B3432B;}
 .dictionary-retry{margin-top:12px;}
 .dictionary-retry[hidden]{display:none;}
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}
