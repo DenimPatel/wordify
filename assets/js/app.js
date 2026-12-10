@@ -273,6 +273,25 @@ function focusResultRegion(resultEl) {
   if (resultEl && typeof resultEl.focus === 'function') resultEl.focus();
 }
 
+// Derive the best match from the single allWordifications() pass
+// (#156), mirroring Wordifier.numberToWords exactly: the longest
+// matched word wins and a later candidate wins ties (>=). The matched
+// word is the letter run in each result (digit prefix + word +
+// digit suffix), so no second exhaustive search is needed.
+function bestWordificationFromAll(all) {
+  let result = '';
+  let lastWord = '';
+  for (const ans of all) {
+    const m = /^[0-9]+([A-Za-z]+)/.exec(ans);
+    const word = m ? m[1] : '';
+    if (word.length >= lastWord.length) {
+      result = ans;
+      lastWord = word;
+    }
+  }
+  return result;
+}
+
 // Paginated All-results rendering (#200): the full match list is kept
 // in memory but only the first page paints, so many-match numbers do
 // not jank low-end phones with hundreds of chips. Count label and
@@ -348,8 +367,8 @@ numberForm.addEventListener('submit', async (e) => {
     return;
   }
   try {
-    const best = wordifier.numberToWords(value);
     const all = wordifier.allWordifications(value);
+    const best = bestWordificationFromAll(all);
     const unique = [...new Set(all)];
     if (!best && unique.length === 0) {
       // Actionable recovery (#165): offer the last 7 digits as a new
