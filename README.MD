@@ -105,6 +105,19 @@ All wordification for Number:  9878724665
 ['98STRAIN65', '987TRAIN65', '9878SCHOOL'] 
 ```
 
+From the shell (after `pip install .`), the `wordify` console script
+runs the same conversions without writing a Python file:
+
+```bash
+wordify 9878724665          # 9878SCHOOL
+wordify 9878724665 --all    # every wordification, one per line
+wordify --words 55PIZZA     # 5574992
+wordify 9878724665 --dictionary mywords.txt   # custom txt dictionary
+```
+
+Invalid input exits non-zero with the error on stderr and nothing on
+stdout; a valid number with no match prints nothing and exits 0.
+
 ### Input behaviour at a glance
 
 | Input | `number_to_words` / `all_wordifications` | `words_to_number` |
