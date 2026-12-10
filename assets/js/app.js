@@ -162,6 +162,7 @@ const numberError = document.getElementById('numberError');
 // display-only feedback — library validation rules are unchanged.
 const numberCounter = document.getElementById('numberCounter');
 const numberPositionHint = document.getElementById('numberPositionHint');
+const numberPreview = document.getElementById('numberPreview');
 function cleanedNumberValue() {
   try {
     return removeNonAlphaNumeric(numberInput.value);
@@ -186,6 +187,24 @@ function updateNumberCounter() {
       }
     }
     numberPositionHint.textContent = msg;
+  }
+  // Prefix preview (#160): first two cleaned characters are kept,
+  // the rest is wordified. Built from the cleaned value only and
+  // escaped, since cleaned text may contain non-digit characters.
+  if (numberPreview) {
+    if (!cleaned) {
+      numberPreview.innerHTML = '';
+    } else {
+      const kept = cleaned.slice(0, 2);
+      const rest = cleaned.slice(2);
+      numberPreview.innerHTML =
+        '<span class="preview-kept">' + escapeHtml(kept) + '</span>' +
+        '<span class="preview-label">kept</span>' +
+        (rest
+          ? '<span class="preview-wordified">' + escapeHtml(rest) + '</span>' +
+            '<span class="preview-label">wordified</span>'
+          : '');
+    }
   }
 }
 numberInput.addEventListener('input', updateNumberCounter);

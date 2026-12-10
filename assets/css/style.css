@@ -214,6 +214,11 @@ nav.links a:hover::after{width:100%;}
 .demo-meta{color:var(--muted);font-size:13px;margin-top:10px;}
 .demo-meta:empty{display:none;}
 .demo-meta.over,.demo-meta-warn{color:#B3432B;font-weight:600;}
+.number-preview{margin-top:12px;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.number-preview:empty{display:none;}
+.preview-kept{font-weight:700;color:var(--ink-soft);background:var(--bg-alt);border:1px solid var(--line);border-radius:6px;padding:3px 9px;}
+.preview-wordified{font-weight:700;color:var(--accent-ink);background:var(--accent-tint);border:1px solid var(--line);border-radius:6px;padding:3px 9px;}
+.preview-label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;}
 .example-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;}
 .example-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-right:2px;}
 .example-chip{
