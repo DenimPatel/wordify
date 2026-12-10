@@ -33,9 +33,31 @@ CASES = [
 ]
 
 
+def _strip_print_blocks(css):
+    """Remove @media print blocks (#192): print-only rules never apply
+    on screen; test_app_print.py asserts them separately."""
+    out, pos = [], 0
+    while True:
+        m = re.search(r"@media\s+print\s*\{", css[pos:])
+        if not m:
+            out.append(css[pos:])
+            break
+        out.append(css[pos:pos + m.start()])
+        depth, i = 1, pos + m.end()
+        while i < len(css) and depth:
+            if css[i] == "{":
+                depth += 1
+            elif css[i] == "}":
+                depth -= 1
+            i += 1
+        pos = i
+    return "".join(out)
+
+
 def _split_reduced(css):
     """(css_without_reduced_block, inner_css_of_reduced_block_or_None)."""
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = _strip_print_blocks(css)
     m = re.search(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{", css)
     if not m:
         return css, None
