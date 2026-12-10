@@ -87,32 +87,60 @@ const DICTIONARY_LOAD_ERROR = isFileProtocol
   : 'Dictionary failed to load. Please refresh and try again.';
 const NUMBER_INPUT_ERROR = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
 // Deferred so showError/ERROR_INPUTS below are initialized when it runs.
-const dictionaryReady = isFileProtocol
-  ? Promise.resolve().then(() => {
+// Extracted as loadDictionary() (#159) so the Number panel can retry a
+// failed fetch in place instead of requiring a page reload; the retry
+// button stays hidden under file://, where re-fetching can never help.
+function showDictionaryRetry() {
+  const btn = document.getElementById('dictionaryRetry');
+  if (btn && !isFileProtocol) btn.hidden = false;
+}
+function hideDictionaryRetry() {
+  const btn = document.getElementById('dictionaryRetry');
+  if (btn) btn.hidden = true;
+}
+function loadDictionary() {
+  if (isFileProtocol) {
+    return Promise.resolve().then(() => {
       showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
       showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
+    });
+  }
+  return fetch('data/words.json')
+    .then(res => {
+      if (!res.ok) {
+        throw new Error('Failed to load dictionary: HTTP ' + res.status);
+      }
+      return res.json();
     })
-  : fetch('data/words.json')
-      .then(res => {
-        if (!res.ok) {
-          throw new Error('Failed to load dictionary: HTTP ' + res.status);
-        }
-        return res.json();
-      })
-      .then(words => {
-        if (!Array.isArray(words) || words.length === 0 ||
-            !words.every(word => typeof word === 'string' && /^[a-z]+$/.test(word))) {
-          throw new Error('Failed to load dictionary: unexpected payload');
-        }
-        const trie = new Trie();
-        words.forEach(word => trie.insert(word));
-        wordifier = new Wordifier(trie);
-      })
-      .catch(err => {
-        console.error('Failed to load dictionary', err);
-        showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
-        showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
-      });
+    .then(words => {
+      if (!Array.isArray(words) || words.length === 0 ||
+          !words.every(word => typeof word === 'string' && /^[a-z]+$/.test(word))) {
+        throw new Error('Failed to load dictionary: unexpected payload');
+      }
+      const trie = new Trie();
+      words.forEach(word => trie.insert(word));
+      wordifier = new Wordifier(trie);
+      hideDictionaryRetry();
+      const numberErrorEl = document.getElementById('numberError');
+      if (numberErrorEl && numberErrorEl.textContent === DICTIONARY_LOAD_ERROR) {
+        clearError(numberErrorEl);
+      }
+    })
+    .catch(err => {
+      console.error('Failed to load dictionary', err);
+      showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
+      showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
+      showDictionaryRetry();
+    });
+}
+let dictionaryReady = loadDictionary();
+const dictionaryRetryBtn = document.getElementById('dictionaryRetry');
+if (dictionaryRetryBtn) {
+  dictionaryRetryBtn.addEventListener('click', () => {
+    wordifier = null;
+    dictionaryReady = loadDictionary();
+  });
+}
 
 // Each error element belongs to one input; showing an error marks that
 // input aria-invalid and links hint + error via aria-describedby (#84).
@@ -157,9 +185,63 @@ const numberInput = document.getElementById('numberInput');
 const numberResult = document.getElementById('numberResult');
 const numberError = document.getElementById('numberError');
 
+// Live cleaned-length counter + first invalid 0/1 position (#158).
+// Computed from the cleaned value only (same cleaning as submit);
+// display-only feedback — library validation rules are unchanged.
+const numberCounter = document.getElementById('numberCounter');
+const numberPositionHint = document.getElementById('numberPositionHint');
+const numberPreview = document.getElementById('numberPreview');
+function cleanedNumberValue() {
+  try {
+    return removeNonAlphaNumeric(numberInput.value);
+  } catch (_) {
+    return '';
+  }
+}
+function updateNumberCounter() {
+  if (!numberCounter) return;
+  const cleaned = cleanedNumberValue();
+  numberCounter.textContent = cleaned.length + ' / ' + MAX_NUMBER_LENGTH + ' characters';
+  numberCounter.classList.toggle('over', cleaned.length > MAX_NUMBER_LENGTH);
+  if (numberPositionHint) {
+    let msg = '';
+    if (/^[0-9]+$/.test(cleaned)) {
+      for (let i = 2; i < cleaned.length; i++) {
+        if (cleaned[i] === '0' || cleaned[i] === '1') {
+          msg = "'" + cleaned[i] + "' at cleaned position " + (i + 1) +
+            ' is not allowed after the first two digits.';
+          break;
+        }
+      }
+    }
+    numberPositionHint.textContent = msg;
+  }
+  // Prefix preview (#160): first two cleaned characters are kept,
+  // the rest is wordified. Built from the cleaned value only and
+  // escaped, since cleaned text may contain non-digit characters.
+  if (numberPreview) {
+    if (!cleaned) {
+      numberPreview.innerHTML = '';
+    } else {
+      const kept = cleaned.slice(0, 2);
+      const rest = cleaned.slice(2);
+      numberPreview.innerHTML =
+        '<span class="preview-kept">' + escapeHtml(kept) + '</span>' +
+        '<span class="preview-label">kept</span>' +
+        (rest
+          ? '<span class="preview-wordified">' + escapeHtml(rest) + '</span>' +
+            '<span class="preview-label">wordified</span>'
+          : '');
+    }
+  }
+}
+numberInput.addEventListener('input', updateNumberCounter);
+updateNumberCounter();
+
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
+  updateNumberCounter();
   const value = numberInput.value.trim();
   // Demo-level fast reject (#101): a cleaned length over the shared
   // MAX_NUMBER_LENGTH (wordifier.js, mirrors Python #73) errors here,
@@ -196,19 +278,30 @@ numberForm.addEventListener('submit', async (e) => {
     const all = wordifier.allWordifications(value);
     const unique = [...new Set(all)];
     if (!best && unique.length === 0) {
-      numberResult.innerHTML = '<p class="demo-result-empty">No wordification found for this number — try another one.</p>';
+      // Actionable recovery (#165): offer the last 7 digits as a new
+      // candidate (never auto-submitted); if that suffix itself breaks
+      // the 0/1 rule, say so instead of offering a doomed retry.
+      const candidate = cleaned.length > 7 ? cleaned.slice(-7) : '';
+      const candidateValid = candidate.length === 7 && !/[01]/.test(candidate.slice(2));
+      let recovery = '';
+      if (candidate && candidateValid) {
+        recovery = ' <button type="button" class="copy-btn recovery-btn" data-retry-value="' + escapeHtml(candidate) + '">Try last 7 digits (' + escapeHtml(candidate) + ')</button>';
+      } else if (candidate) {
+        recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
+      }
+      numberResult.innerHTML = '<p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
       return;
     }
     let html = '';
     if (best) {
-      html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div>`;
+      html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
     }
     // Best match is shown once above (#80): exclude it from All so
     // the All count equals the number of chips rendered.
     const others = best ? unique.filter(w => w !== best) : unique;
     if (others.length > 0) {
       html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
-      html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span>`).join('')}</div>`;
+      html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
     }
     numberResult.innerHTML = html;
   } catch (err) {
@@ -272,7 +365,22 @@ wordsForm.addEventListener('submit', async (e) => {
     // wordsToNumber is static and needs only the character mapping.
     try {
       const number = Wordifier.wordsToNumber(value);
-      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
+      // Tap-to-call + readable grouping (#166): href and copy payload
+      // use digits only (leading + preserved when present); display
+      // groups 10-digit results as (AAA) BBB-CCCC. The vanity form in
+      // the Number panel stays plain text — never a tel: href.
+      const digitsOnly = number.replace(/[^0-9]/g, '');
+      const telDigits = (value.trim().charAt(0) === '+' ? '+' : '') + digitsOnly;
+      let displayNumber = number;
+      if (digitsOnly.length === 10) {
+        displayNumber = '(' + digitsOnly.slice(0, 3) + ') ' + digitsOnly.slice(3, 6) + '-' + digitsOnly.slice(6);
+      } else if (digitsOnly.length === 11 && digitsOnly.charAt(0) === '1') {
+        displayNumber = '+1 (' + digitsOnly.slice(1, 4) + ') ' + digitsOnly.slice(4, 7) + '-' + digitsOnly.slice(7);
+      }
+      const numberHtml = digitsOnly.length >= 3
+        ? '<a class="result-number" href="tel:' + escapeHtml(telDigits) + '" aria-label="Call ' + escapeHtml(displayNumber) + '">' + escapeHtml(displayNumber) + '</a>'
+        : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
+      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
@@ -297,6 +405,108 @@ wordsForm.addEventListener('submit', async (e) => {
     wordsResult.innerHTML = '';
   }
 });
+
+// Clear/reset buttons (#168): wipe input, error and result, then refocus
+// the input. Buttons are type="button" in markup, so clear never submits.
+function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    inputEl.value = '';
+    clearError(errorEl);
+    resultEl.innerHTML = '';
+    if (typeof afterClear === 'function') afterClear();
+    inputEl.focus();
+  });
+}
+wireClear('numberClear', numberInput, numberError, numberResult, updateNumberCounter);
+wireClear('wordsClear', wordsInput, wordsError, wordsResult);
+
+// One-tap copy for result chips and the Words->Number result (#153).
+// Best-match copy is owned by #129; this covers every other visible
+// result. Clipboard API first, textarea fallback for non-secure
+// contexts; the outcome is announced via #copyStatus, never by
+// clobbering the result regions. Copied text is the raw data-copy
+// value only (results are alphanumeric by construction).
+const copyStatus = document.getElementById('copyStatus');
+async function copyResultText(text) {
+  let copied = false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard &&
+        typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch (_) {
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      if (document.body && typeof document.body.appendChild === 'function') {
+        document.body.appendChild(ta);
+      }
+      if (typeof ta.select === 'function') ta.select();
+      copied = !!(document.execCommand && document.execCommand('copy'));
+      if (ta.remove && typeof ta.remove === 'function') ta.remove();
+      else if (document.body && ta.parentNode && typeof document.body.removeChild === 'function') {
+        document.body.removeChild(ta);
+      }
+    } catch (_) {
+      copied = false;
+    }
+  }
+  if (copyStatus) {
+    copyStatus.textContent = copied ? 'Copied ' + text : 'Copy failed — select the result text to copy it manually.';
+  }
+  return copied;
+}
+function handleResultCopyClick(e) {
+  const target = e && e.target;
+  if (!target) return;
+  // No-match recovery (#165): re-run with the suggested suffix.
+  if (target.dataset && typeof target.dataset.retryValue === 'string') {
+    numberInput.value = target.dataset.retryValue;
+    updateNumberCounter();
+    if (typeof numberForm.requestSubmit === 'function') numberForm.requestSubmit();
+    else if (typeof numberForm.dispatchEvent === 'function') {
+      numberForm.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+    return;
+  }
+  // Transfer between panels (#161) takes precedence when present.
+  let transferBtn = null;
+  if (target.dataset && typeof target.dataset.transferTarget === 'string') transferBtn = target;
+  else if (typeof target.closest === 'function') transferBtn = target.closest('[data-transfer-target]');
+  if (transferBtn && transferBtn.dataset && typeof transferBtn.dataset.transferTarget === 'string') {
+    transferResultToPanel(transferBtn.dataset.transferTarget, transferBtn.dataset.value || '');
+    return;
+  }
+  let btn = null;
+  if (target.dataset && typeof target.dataset.copy === 'string') btn = target;
+  else if (typeof target.closest === 'function') btn = target.closest('[data-copy]');
+  if (btn && typeof btn.dataset.copy === 'string') copyResultText(btn.dataset.copy);
+}
+// Fill the other panel, activate its tab and submit there (#161).
+// Value assignment (never innerHTML) keeps transferred text data-only;
+// destination panels keep their dictionary/max-length rules.
+const TRANSFER_PANEL_INPUTS = { 'panel-words': 'wordsInput', 'panel-number': 'numberInput' };
+const TRANSFER_PANEL_FORMS = { 'panel-words': 'wordsForm', 'panel-number': 'numberForm' };
+function transferResultToPanel(panelId, value) {
+  const tab = demoTabs.find(t => t.dataset && t.dataset.target === panelId);
+  if (tab) activateDemoTab(tab);
+  const input = document.getElementById(TRANSFER_PANEL_INPUTS[panelId] || '');
+  const form = document.getElementById(TRANSFER_PANEL_FORMS[panelId] || '');
+  if (!input || !form) return;
+  input.value = value;
+  if (typeof form.requestSubmit === 'function') form.requestSubmit();
+  else if (typeof form.dispatchEvent === 'function') form.dispatchEvent(new Event('submit', { cancelable: true }));
+  if (typeof input.focus === 'function') input.focus();
+}
+numberResult.addEventListener('click', handleResultCopyClick);
+wordsResult.addEventListener('click', handleResultCopyClick);
+
 
 function escapeHtml(str) {
   const div = document.createElement('div');

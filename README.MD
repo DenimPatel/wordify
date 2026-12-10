@@ -59,19 +59,20 @@ over http as above, or use the live demo linked at the top of this file.
 
 ## Usage
 
-Note: the snippet loads the dictionary bundled as package data
-(`load_bundled_dictionary()`, resolving `data/google_10000_medium.txt`
-via the installed package), so it works from any working directory
-both in a checkout and after `pip install .`; no checkout path is
-needed. Passing the relative `data/google_10000_medium.txt` path to
-`add_words_to_dictionary()` likewise falls back to the bundled copy
-when no such file exists relative to the cwd.
+Note: the snippet uses the one-call `Wordifier.with_bundled_dictionary()`
+factory (#176), which loads the dictionary bundled as package data
+(resolving `data/google_10000_medium.txt` via the installed package), so it
+works from any working directory both in a checkout and after
+`pip install .`; no checkout path is needed. (The explicit
+`Wordifier()` + `load_bundled_dictionary()` sequence remains available for
+building custom dictionaries incrementally.) Passing the relative
+`data/google_10000_medium.txt` path to `add_words_to_dictionary()` likewise
+falls back to the bundled copy when no such file exists relative to the cwd.
 
 ```python
 from  algorithm.wordifier import Wordifier
 
-wordifier = Wordifier()
-wordifier.load_bundled_dictionary()
+wordifier = Wordifier.with_bundled_dictionary()
 number = "9878724665"
 wordified_number = "9878SCHOOL"
 response = Wordifier.words_to_number(wordified_number) # returns phone number

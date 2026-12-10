@@ -31,6 +31,24 @@ class Wordifier:
     """
     def __init__(self):
         self.dictionary = Dictionary()
+
+    @classmethod
+    def with_bundled_dictionary(cls):
+        """
+        Return a ready-to-use Wordifier with the bundled dictionary
+        already loaded (#176).
+
+        The plain constructor keeps its empty-dictionary default (so
+        custom dictionaries can be built incrementally), but forgetting
+        ``load_bundled_dictionary()`` used to fail silently with
+        ``''``/``[]`` results. This one-call factory is the documented
+        common path: it resolves the packaged wordlist via
+        ``bundled_data_path()``, so it works installed and from any cwd
+        with no checkout-relative paths.
+        """
+        wordifier = cls()
+        wordifier.load_bundled_dictionary()
+        return wordifier
     
     def _is_valid_query(self, number_query):
         # ASCII digits only: str.isdigit() would accept unicode digits

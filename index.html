@@ -14,9 +14,6 @@
 <meta name="twitter:title" content="Wordify — Turn phone numbers into words">
 <meta name="twitter:description" content="Wordify finds memorable word substitutions for phone numbers using a dictionary-backed keypad search, and converts them back again.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231C1C1A'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='16' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
 <!-- No-JS (#92): .reveal is hidden in CSS until app.js reveals it on scroll;
      without JS nothing adds .is-visible, so show the content statically. -->
@@ -75,10 +72,15 @@
       <div class="demo-card reveal">
         <label class="demo-label" for="numberInput">Phone number</label>
         <form class="demo-form" id="numberForm">
-          <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" aria-describedby="numberHint" value="9878724665">
+          <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" autocomplete="tel" aria-describedby="numberHint" value="9878724665">
+          <button type="button" class="btn btn-ghost" id="numberClear" aria-label="Clear phone number">Clear</button>
           <button type="submit" class="btn btn-primary">Wordify</button>
         </form>
+        <div class="number-preview" id="numberPreview"></div>
+        <p class="demo-meta" id="numberCounter"></p>
+        <p class="demo-meta demo-meta-warn" id="numberPositionHint"></p>
         <div class="demo-error" id="numberError" role="alert"></div>
+        <button type="button" class="btn btn-ghost dictionary-retry" id="dictionaryRetry" hidden>Retry loading dictionary</button>
         <p class="demo-hint" id="numberHint">The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1. Up to 13 characters are allowed once punctuation is removed.</p>
         <div class="example-chips" id="numberExamples">
           <span class="example-label">Try:</span>
@@ -97,7 +99,8 @@
       <div class="demo-card reveal">
         <label class="demo-label" for="wordsInput">Word or number</label>
         <form class="demo-form" id="wordsForm">
-          <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" aria-describedby="wordsHint" value="9878SCHOOL">
+          <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" aria-describedby="wordsHint" value="9878SCHOOL">
+          <button type="button" class="btn btn-ghost" id="wordsClear" aria-label="Clear word or number">Clear</button>
           <button type="submit" class="btn btn-primary">Convert</button>
         </form>
         <div class="demo-error" id="wordsError" role="alert"></div>
@@ -114,6 +117,7 @@
         <div class="demo-result" id="wordsResult" role="status" aria-live="polite"></div>
       </div>
     </div>
+    <span class="visually-hidden" id="copyStatus" role="status" aria-live="polite"></span>
   </div>
 </section>
 

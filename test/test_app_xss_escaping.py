@@ -178,15 +178,22 @@ def _static_sink_checks():
     """
     src = (ROOT / "assets/js/app.js").read_text(encoding="utf-8")
     failures = []
-    for needle in ("escapeHtml(best)", "escapeHtml(w)", "escapeHtml(number)"):
+    for needle in ("escapeHtml(best)", "escapeHtml(w)",
+                   "escapeHtml(digitsOnly)", "escapeHtml(displayNumber)",
+                   "escapeHtml(telDigits)", "escapeHtml(candidate)"):
         if needle not in src:
             failures.append("missing %s in app.js" % needle)
-    for raw in ("${best}", "${w}", "${number}"):
+    for raw in ("${best}", "${w}", "${number}", "${digitsOnly}", "${displayNumber}"):
         if raw in src:
             failures.append("unescaped %s interpolation in app.js" % raw)
     count = src.count("${escapeHtml(")
-    if count != 3:
-        failures.append("expected 3 escapeHtml( sink interpolations, found %d" % count)
+    # 8 template sinks: best (text + transfer value #161); chip text +
+    # copy data/aria (#153); words copy data/aria over digitsOnly (#166)
+    # + transfer value (#161). The tel: href and grouped display are
+    # additional escapeHtml(...) concatenations pinned by the needle
+    # checks above. Count drift fails.
+    if count != 8:
+        failures.append("expected 8 escapeHtml( sink interpolations, found %d" % count)
     return failures
 
 
