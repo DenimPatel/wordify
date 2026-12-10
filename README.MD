@@ -113,10 +113,18 @@ wordify 9878724665          # 9878SCHOOL
 wordify 9878724665 --all    # every wordification, one per line
 wordify --words 55PIZZA     # 5574992
 wordify 9878724665 --dictionary mywords.txt   # custom txt dictionary
+printf '9878724665\n5574992\n' | wordify --stdin          # batch, one result per line
+printf '55PIZZA\n' | wordify --stdin --words              # batch words mode
+wordify 9878724665 --json   # {"input": "9878724665", "result": "9878SCHOOL"}
 ```
 
-Invalid input exits non-zero with the error on stderr and nothing on
-stdout; a valid number with no match prints nothing and exits 0.
+Exit codes: `0` success (a valid number with no match prints nothing
+and exits 0; in `--stdin` text mode it prints an empty line so output
+lines stay aligned), `1` runtime error (friendly `error: ...` on
+stderr, no traceback; in batch mode remaining lines still process),
+`2` usage error. With `--stdin --json`, output is a JSON array with
+one `{"input", "result"}` (or `"results"` with `--all`) object per
+non-blank line, or `{"input", "error"}` for a failed line.
 
 ### Input behaviour at a glance
 
