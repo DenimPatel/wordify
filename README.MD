@@ -77,6 +77,9 @@ works from any working directory both in a checkout and after
 building custom dictionaries incrementally.) Passing the relative
 `data/google_10000_medium.txt` path to `add_words_to_dictionary()` likewise
 falls back to the bundled copy when no such file exists relative to the cwd.
+To debug an empty result, inspect `len(wordifier)` / `wordifier.word_count`
+(unique loaded words), `wordifier.is_dictionary_loaded`, `'word' in wordifier`
+membership, `repr(wordifier)`, and `Wordifier.__version__` (#190).
 
 ```python
 from  algorithm.wordifier import Wordifier
