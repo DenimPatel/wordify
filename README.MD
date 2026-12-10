@@ -168,6 +168,17 @@ calls on one instance are safe in CPython provided the dictionary
 is not mutated (add/remove/replace/clear) from another thread
 meanwhile.
 
+Examples (run from the repository root, no install needed):
+
+- `python examples/basic.py` — the three core operations
+  (`run_code.py` is a backwards-compatible shim for this file).
+- `python examples/custom_dictionary.py` — your own word list via
+  txt file or iterable.
+- `python examples/batch_csv.py` — wordify a CSV column with
+  `wordify_many`.
+- `python examples/error_handling.py` — friendly errors vs. empty
+  results.
+
 ## Assumptions:
 - For `number_to_words` / `all_wordifications`, after punctuation is removed, the cleaned number must be 3 to 13 digits long (`MAX_NUMBER_LENGTH = 13` in `algorithm/wordifier.py` is the enforced maximum). Inputs cleaning to fewer than 3 or more than 13 characters, or containing non-digit characters, raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1 (such inputs raise `ValueError`).

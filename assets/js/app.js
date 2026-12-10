@@ -89,6 +89,18 @@ let dictionaryTrie = null;
 // Over file://, fetch('data/words.json') always fails (CORS) and refreshing
 // can never help (#78): skip the fetch and tell the user to serve over http.
 const isFileProtocol = !!(window.location && window.location.protocol === 'file:');
+// Offline support (#171): register the root-scope service worker
+// (sw.js at the site root) on HTTP(S) loads only. file:// already
+// shows serve-over-HTTP guidance above and must never register.
+// Registration failure is non-fatal: the demo works online-only.
+if (!isFileProtocol && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  try {
+    const registration = navigator.serviceWorker.register('sw.js');
+    if (registration && typeof registration.catch === 'function') {
+      registration.catch(() => { /* offline support is best-effort */ });
+    }
+  } catch (_) { /* offline support is best-effort */ }
+}
 const DICTIONARY_LOAD_ERROR = isFileProtocol
   ? "Dictionary failed to load. This demo cannot load its dictionary from file:// — serve this folder over HTTP instead, e.g. run 'python3 -m http.server 8000' in this folder and open http://localhost:8000/."
   : 'Dictionary failed to load. Please refresh and try again.';
