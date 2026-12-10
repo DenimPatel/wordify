@@ -101,5 +101,7 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 
 Please make sure to update tests as appropriate.
 
+Contributors and AI coding agents: read [`AGENTS.md`](AGENTS.md) first — it documents the architecture (Python library + JS demo port), the hard invariants (Python/JS parity, dictionary sync, cwd-independent packaged data, the 95% coverage gate, demo output escaping), the exact setup/test/deploy commands, and the known traps. `improve.md` holds the autonomous improvement loop's process prompt and defers to `AGENTS.md` on code facts.
+
 ## License
 [MIT](https://choosealicense.com/licenses/mit/)
