@@ -84,9 +84,9 @@ const tick = () => new Promise(r => setTimeout(r, 10));
   const chipCount = (html.match(/<span class="chip">/g) || []).length;
   const copyBtns = [...html.matchAll(/<button type="button" class="copy-btn" data-copy="([^"]+)"/g)].map(m => m[1]);
   check('chip count still 2 (#80)', chipCount === 2, 'chips=' + chipCount + ' html=' + html);
-  check('every chip has a copy button', copyBtns.length === chipCount, JSON.stringify(copyBtns));
-  check('copy values are the non-best matches', JSON.stringify([...copyBtns].sort()) === JSON.stringify(['987TRAIN65', '98STRAIN65']), JSON.stringify(copyBtns));
-  check('best match has no copy button here (#129 owns it)', !copyBtns.includes('9878SCHOOL'), JSON.stringify(copyBtns));
+  check('every chip has a copy button (plus best = chips+1)', copyBtns.length === chipCount + 1, JSON.stringify(copyBtns));
+  check('copy values are best + non-best matches', JSON.stringify([...copyBtns].sort()) === JSON.stringify(['9878SCHOOL', '987TRAIN65', '98STRAIN65']), JSON.stringify(copyBtns));
+  check('best match copy button present exactly once (#129 landed)', copyBtns.filter(x => x === '9878SCHOOL').length === 1, JSON.stringify(copyBtns));
 
   (getEl('numberResult').listeners['click'] || []).forEach(f => f({ target: { dataset: { copy: '987TRAIN65' } } }));
   await tick();

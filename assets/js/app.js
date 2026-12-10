@@ -307,7 +307,7 @@ function renderNumberResults(focusAfter) {
     (lastNumberSearch.total === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
   if (best) {
     const isFavorite = loadStoredList(FAVORITES_KEY).includes(lastNumberSearch.query);
-    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button>`;
+    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(best)}" aria-label="Copy ${escapeHtml(best)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button>`;
   }
   if (others.length > 0) {
     html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
@@ -353,6 +353,7 @@ async function runNumberSearch(options) {
     // stripped by the cleaner (#139), not rejected here.
   }
   if (cleaned.length > MAX_NUMBER_LENGTH) {
+    updateNumberShareParam(null);
     numberResult.innerHTML = '';
     showError(numberError, 'Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
     return;
@@ -367,7 +368,10 @@ async function runNumberSearch(options) {
     }
     if (!value) {
       numberResult.innerHTML = '';
-      if (!live) showError(numberError, 'Please enter a phone number.');
+      if (!live) {
+        updateNumberShareParam(null);
+        showError(numberError, 'Please enter a phone number.');
+      }
       return;
     }
   try {
@@ -387,6 +391,7 @@ async function runNumberSearch(options) {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
       numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
+      updateNumberShareParam(value);
       recordRecent(RECENTS_NUMBER_KEY, value);
       if (focusAfter) focusResultRegion(numberResult);
       return;
@@ -395,9 +400,11 @@ async function runNumberSearch(options) {
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
+    updateNumberShareParam(value);
     recordRecent(RECENTS_NUMBER_KEY, value);
     renderNumberResults(focusAfter);
   } catch (err) {
+    updateNumberShareParam(null);
     if (err instanceof WordifierError) {
       showError(numberError, err.message || NUMBER_INPUT_ERROR);
     } else {
@@ -560,6 +567,37 @@ wordsInput.addEventListener('input', () => {
     runWordsConversion({ focusAfter: false, live: true });
   }, 300);
 });
+
+// Shareable ?n= number links (#129): a successful Number conversion
+// (or no-match) writes ?n=<trimmed submitted value> via replaceState;
+// validation errors REMOVE the param (pinned decision: the URL must
+// never encode an invalid value as if shareable). Values are data
+// only — they land in input.value / validation paths, never innerHTML.
+function updateNumberShareParam(value) {
+  try {
+    if (typeof history === 'undefined' || !history.replaceState ||
+        typeof URLSearchParams === 'undefined') return;
+    const params = new URLSearchParams();
+    if (value) params.set('n', value);
+    const path = (window.location && window.location.pathname) || '/';
+    const hash = (window.location && window.location.hash) || '';
+    const qs = params.toString();
+    history.replaceState(null, '', path + (qs ? '?' + qs : '') + hash);
+  } catch (_) { /* share/bootstrapping is best-effort */ }
+}
+function restoreNumberShareParam() {
+  try {
+    if (typeof URLSearchParams === 'undefined') return;
+    const search = (window.location && window.location.search) || '';
+    const n = new URLSearchParams(search).get('n');
+    if (n) {
+      numberInput.value = n;
+      updateNumberCounter();
+      runNumberSearch({ focusAfter: false, live: false });
+    }
+  } catch (_) { /* malformed params fall back to defaults */ }
+}
+restoreNumberShareParam();
 
 // Recent searches on-device (#162): last 10 submitted queries per
 // panel, stored only in localStorage — nothing leaves the device.

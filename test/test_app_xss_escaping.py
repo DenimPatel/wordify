@@ -190,13 +190,13 @@ def _static_sink_checks():
         if raw in src:
             failures.append("unescaped %s interpolation in app.js" % raw)
     count = src.count("${escapeHtml(")
-    # 8 template sinks: best (text + transfer value #161); chip text +
-    # copy data/aria (#153); words copy data/aria over digitsOnly (#166)
-    # + transfer value (#161). The tel: href and grouped display are
-    # additional escapeHtml(...) concatenations pinned by the needle
-    # checks above. Count drift fails.
-    if count != 8:
-        failures.append("expected 8 escapeHtml( sink interpolations, found %d" % count)
+    # 10 template sinks: best (text + copy data/aria #129 + transfer
+    # value #161); chip text + copy data/aria (#153); words copy
+    # data/aria over digitsOnly (#166) + transfer value (#161). The
+    # tel: href and grouped display are additional escapeHtml(...)
+    # concatenations pinned by the needle checks above. Drift fails.
+    if count != 10:
+        failures.append("expected 10 escapeHtml( sink interpolations, found %d" % count)
     return failures
 
 
