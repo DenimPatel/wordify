@@ -254,6 +254,12 @@ nav.links a:hover::after{width:100%;}
 .how-card h3{font-size:16.5px;margin-bottom:8px;}
 .how-card p{font-size:14.5px;color:var(--ink-soft);margin:0;}
 
+/* ---------- FAQ ---------- */
+.faq-list{display:grid;gap:16px;}
+.faq-item{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 24px;box-shadow:var(--shadow);}
+.faq-item h3{font-size:16px;margin:0 0 6px;}
+.faq-item p{color:var(--ink-soft);font-size:14.5px;margin:0;}
+
 /* ---------- Trie demo ---------- */
 .trie-demo{
   margin-top:32px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);

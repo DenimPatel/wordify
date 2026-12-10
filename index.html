@@ -60,7 +60,7 @@
     <div class="section-head reveal">
       <div class="eyebrow">Interactive</div>
       <h2>Try it yourself</h2>
-      <p>Runs entirely in your browser — no server, no data leaves your device. Pick a mode below.</p>
+      <p>Runs entirely in your browser — no server, no data leaves your device. Pick a mode below. Questions about the rules? See the <a href="#faq">FAQ</a>.</p>
     </div>
 
     <div class="demo-tabs reveal" role="tablist" aria-label="Demo mode">
@@ -184,6 +184,42 @@
           <span class="trie-query" id="trieQuery">CAR</span>
           <span class="trie-result" id="trieResult" role="status" aria-live="polite"></span>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">FAQ</div>
+      <h2>Common questions</h2>
+      <p>The rules behind the demo, in plain language.</p>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item reveal">
+        <h3>Why are the first two digits never wordified?</h3>
+        <p>The first two digits are treated as an area/prefix code and always kept as digits — that is why <strong>9878724665</strong> becomes <strong>9878SCHOOL</strong> with <strong>98</strong> untouched. Wordification starts at the third digit.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Why can’t digits after the first two include 0 or 1?</h3>
+        <p>On a phone keypad, letters live only on digits 2–9 (2 → ABC, 7 → PQRS, and so on). Digits 0 and 1 spell no letters, so a 0 or 1 anywhere after the first two digits cannot become part of a word and the number is rejected instead of guessed at.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Why is there a 13-character maximum?</h3>
+        <p>Every digit expands into 3–4 letter combinations, and those multiply fast — a long number would mean millions of possibilities. Capping the cleaned length at 13 keeps answers instant instead of freezing your browser tab.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Why did I get “No wordification found”?</h3>
+        <p>Wordify checks every starting position and only accepts combinations that split entirely into dictionary words. If nothing qualifies, the demo says so — try the “Try last 7 digits” shortcut in the empty state, or change a digit after the first two.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Can I paste a formatted number like (987) 872-4665?</h3>
+        <p>Yes. Spaces and punctuation such as <strong>()-.</strong> are removed before checking, so formatted numbers work as-is. The 3–13 limit applies to the cleaned digits.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Are there limits in the Words → Number panel?</h3>
+        <p>No length cap — conversion is a simple per-character mapping. At least one letter is required, digits and <strong>()-.</strong> punctuation pass through unchanged, and only ASCII letters (A–Z) are supported; accented letters are rejected with an explanation.</p>
       </div>
     </div>
   </div>

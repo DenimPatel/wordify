@@ -68,6 +68,7 @@ def test_base_reveal_animation_unchanged_for_js_users():
     assert base, "base .reveal rule missing"
     assert "opacity:0" in base.group(1) and "translateY(16px)" in base.group(1)
     assert ".reveal.is-visible" in css and "opacity:1" in css
-    # All 10 reveal elements still present (no markup text removed).
+    # All 17 reveal elements present: original 10 plus FAQ section
+    # head + 6 items (#193), all under the same no-JS static fallback.
     html = HTML_PATH.read_text(encoding="utf-8")
-    assert len(re.findall(r'class="[^"]*\breveal\b', html)) == 10
+    assert len(re.findall(r'class="[^"]*\breveal\b', html)) == 17
