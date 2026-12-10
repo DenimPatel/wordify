@@ -392,6 +392,22 @@ const wordsInput = document.getElementById('wordsInput');
 const wordsResult = document.getElementById('wordsResult');
 const wordsError = document.getElementById('wordsError');
 
+// Demo-only ASCII preview (#175): NFD-strip diacritics so an accented
+// entry like 'café' can be retried as 'cafe'. Library behaviour is
+// unchanged — stringToNumber still rejects the accented input with
+// the same WordifierError (parity fixtures cover that); characters
+// with no decomposition (ø, æ) simply yield no preview.
+function asciiPreviewFor(value) {
+  if (typeof value.normalize !== 'function') return null;
+  const stripped = value.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if (stripped === value || !/[A-Za-z]/.test(stripped)) return null;
+  try {
+    return { stripped, converted: Wordifier.wordsToNumber(stripped) };
+  } catch (_) {
+    return null;
+  }
+}
+
 wordsForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
@@ -456,13 +472,20 @@ wordsForm.addEventListener('submit', async (e) => {
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
+      // #175: offer a one-click ASCII preview chip when stripping
+      // diacritics yields a supported spelling.
+      let previewHtml = '';
       if (err instanceof WordifierError) {
         showError(wordsError, err.message || 'Please enter a word or number.');
+        const preview = asciiPreviewFor(value);
+        if (preview) {
+          previewHtml = '<button type="button" class="copy-btn ascii-preview-btn" data-ascii-value="' + escapeHtml(preview.stripped) + '">Try ' + escapeHtml(preview.stripped) + ' → ' + escapeHtml(preview.converted) + '</button>';
+        }
       } else {
         console.error(err);
         showError(wordsError, 'Please enter a word or number.');
       }
-      wordsResult.innerHTML = '';
+      wordsResult.innerHTML = previewHtml;
     }
   } catch (err) {
     // Backstop (#76 criterion 2): nothing in this handler — value
@@ -596,6 +619,16 @@ async function shareNumberResults() {
 function handleResultCopyClick(e) {
   const target = e && e.target;
   if (!target) return;
+  // ASCII preview chip (#175): retry the stripped spelling untouched.
+  if (target.dataset && typeof target.dataset.asciiValue === 'string') {
+    wordsInput.value = target.dataset.asciiValue;
+    clearError(wordsError);
+    if (typeof wordsForm.requestSubmit === 'function') wordsForm.requestSubmit();
+    else if (typeof wordsForm.dispatchEvent === 'function') {
+      wordsForm.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+    return;
+  }
   // Paginated results (#200): paint the next page, keep focus on the
   // (re-created) Show more button while more remain.
   if (target.dataset && typeof target.dataset.showMore === 'string') {
