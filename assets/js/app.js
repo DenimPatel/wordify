@@ -238,6 +238,26 @@ function updateNumberCounter() {
 numberInput.addEventListener('input', updateNumberCounter);
 updateNumberCounter();
 
+// Busy state (#155): while awaiting the dictionary or searching,
+// the submit button disables with visible status text and the result
+// region carries aria-busy. Cleared on every exit path of the Number
+// handler below (success, empty, no-match, error, dictionary failure).
+const numberSubmitBtn = document.getElementById('numberSubmit');
+function setNumberBusy(busy, label) {
+  if (numberSubmitBtn) {
+    numberSubmitBtn.disabled = busy;
+    numberSubmitBtn.textContent = busy ? label : 'Wordify';
+  }
+  if (busy) {
+    numberResult.setAttribute('aria-busy', 'true');
+  } else if (typeof numberResult.removeAttribute === 'function') {
+    numberResult.removeAttribute('aria-busy');
+  } else if (numberResult.attrs) {
+    delete numberResult.attrs['aria-busy'];
+  }
+}
+function clearNumberBusy() { setNumberBusy(false); }
+
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
@@ -263,12 +283,15 @@ numberForm.addEventListener('submit', async (e) => {
     showError(numberError, 'Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
     return;
   }
+  setNumberBusy(true, 'Loading dictionary…');
   await dictionaryReady;
   if (!wordifier) {
+    clearNumberBusy();
     showError(numberError, DICTIONARY_LOAD_ERROR);
     return;
   }
   if (!value) {
+    clearNumberBusy();
     numberResult.innerHTML = '';
     showError(numberError, 'Please enter a phone number.');
     return;
@@ -290,6 +313,7 @@ numberForm.addEventListener('submit', async (e) => {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
       numberResult.innerHTML = '<p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
+      clearNumberBusy();
       return;
     }
     let html = '';
@@ -304,7 +328,9 @@ numberForm.addEventListener('submit', async (e) => {
       html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
     }
     numberResult.innerHTML = html;
+    clearNumberBusy();
   } catch (err) {
+    clearNumberBusy();
     if (err instanceof WordifierError) {
       showError(numberError, err.message || NUMBER_INPUT_ERROR);
     } else {
