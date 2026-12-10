@@ -262,7 +262,7 @@ numberForm.addEventListener('submit', async (e) => {
     const others = best ? unique.filter(w => w !== best) : unique;
     if (others.length > 0) {
       html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
-      html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span>`).join('')}</div>`;
+      html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
     }
     numberResult.innerHTML = html;
   } catch (err) {
@@ -326,7 +326,7 @@ wordsForm.addEventListener('submit', async (e) => {
     // wordsToNumber is static and needs only the character mapping.
     try {
       const number = Wordifier.wordsToNumber(value);
-      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div>`;
+      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(number)}" aria-label="Copy ${escapeHtml(number)}">Copy</button>`;
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
@@ -367,6 +367,58 @@ function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
 }
 wireClear('numberClear', numberInput, numberError, numberResult, updateNumberCounter);
 wireClear('wordsClear', wordsInput, wordsError, wordsResult);
+
+// One-tap copy for result chips and the Words->Number result (#153).
+// Best-match copy is owned by #129; this covers every other visible
+// result. Clipboard API first, textarea fallback for non-secure
+// contexts; the outcome is announced via #copyStatus, never by
+// clobbering the result regions. Copied text is the raw data-copy
+// value only (results are alphanumeric by construction).
+const copyStatus = document.getElementById('copyStatus');
+async function copyResultText(text) {
+  let copied = false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard &&
+        typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch (_) {
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      if (document.body && typeof document.body.appendChild === 'function') {
+        document.body.appendChild(ta);
+      }
+      if (typeof ta.select === 'function') ta.select();
+      copied = !!(document.execCommand && document.execCommand('copy'));
+      if (ta.remove && typeof ta.remove === 'function') ta.remove();
+      else if (document.body && ta.parentNode && typeof document.body.removeChild === 'function') {
+        document.body.removeChild(ta);
+      }
+    } catch (_) {
+      copied = false;
+    }
+  }
+  if (copyStatus) {
+    copyStatus.textContent = copied ? 'Copied ' + text : 'Copy failed — select the result text to copy it manually.';
+  }
+  return copied;
+}
+function handleResultCopyClick(e) {
+  const target = e && e.target;
+  if (!target) return;
+  let btn = null;
+  if (target.dataset && typeof target.dataset.copy === 'string') btn = target;
+  else if (typeof target.closest === 'function') btn = target.closest('[data-copy]');
+  if (btn && typeof btn.dataset.copy === 'string') copyResultText(btn.dataset.copy);
+}
+numberResult.addEventListener('click', handleResultCopyClick);
+wordsResult.addEventListener('click', handleResultCopyClick);
+
 
 function escapeHtml(str) {
   const div = document.createElement('div');

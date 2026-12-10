@@ -210,6 +210,12 @@ nav.links a:hover::after{width:100%;}
   background:var(--bg-alt);border:1px solid var(--line);padding:14px 20px;border-radius:12px;
   display:inline-block;
 }
+.copy-btn{
+  min-height:44px;min-width:44px;padding:10px 16px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--accent-ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-weight:700;font-size:13px;cursor:pointer;margin-left:10px;
+}
+.copy-btn:hover{background:var(--accent-tint);border-color:var(--accent);}
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}
 .demo-meta{color:var(--muted);font-size:13px;margin-top:10px;}
 .demo-meta:empty{display:none;}

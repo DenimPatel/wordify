@@ -185,8 +185,10 @@ def _static_sink_checks():
         if raw in src:
             failures.append("unescaped %s interpolation in app.js" % raw)
     count = src.count("${escapeHtml(")
-    if count != 3:
-        failures.append("expected 3 escapeHtml( sink interpolations, found %d" % count)
+    # 7 sinks: best, chip text + copy data/aria (#153), words number +
+    # copy data/aria (#153). All must stay escaped; count drift fails.
+    if count != 7:
+        failures.append("expected 7 escapeHtml( sink interpolations, found %d" % count)
     return failures
 
 
