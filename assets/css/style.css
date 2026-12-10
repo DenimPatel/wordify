@@ -216,6 +216,7 @@ nav.links a:hover::after{width:100%;}
   font-weight:700;font-size:13px;cursor:pointer;margin-left:10px;
 }
 .copy-btn:hover{background:var(--accent-tint);border-color:var(--accent);}
+.show-more-btn{margin-left:0;margin-top:14px;}
 .dictionary-retry{margin-top:12px;}
 .dictionary-retry[hidden]{display:none;}
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}

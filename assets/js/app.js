@@ -265,6 +265,35 @@ function focusResultRegion(resultEl) {
   if (resultEl && typeof resultEl.focus === 'function') resultEl.focus();
 }
 
+// Paginated All-results rendering (#200): the full match list is kept
+// in memory but only the first page paints, so many-match numbers do
+// not jank low-end phones with hundreds of chips. Count label and
+// screen-reader summary always report the full total.
+const RESULTS_PAGE_SIZE = 20;
+let lastNumberSearch = null;
+let shownOthersCount = 0;
+function renderNumberResults(focusAfter) {
+  if (!lastNumberSearch) return;
+  const best = lastNumberSearch.best;
+  const others = lastNumberSearch.others;
+  let html = '<span class="visually-hidden">' + lastNumberSearch.total + ' ' +
+    (lastNumberSearch.total === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
+  if (best) {
+    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
+  }
+  if (others.length > 0) {
+    html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
+    const visible = others.slice(0, shownOthersCount);
+    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
+    const remaining = others.length - visible.length;
+    if (remaining > 0) {
+      html += '<button type="button" class="copy-btn show-more-btn" id="showMoreResults" data-show-more="1">Show more (' + remaining + ' more)</button>';
+    }
+  }
+  numberResult.innerHTML = html;
+  if (focusAfter) focusResultRegion(numberResult);
+}
+
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
@@ -324,21 +353,12 @@ numberForm.addEventListener('submit', async (e) => {
       focusResultRegion(numberResult);
       return;
     }
-    let html = '<span class="visually-hidden">' + unique.length + ' ' +
-      (unique.length === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
-    if (best) {
-      html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
-    }
-    // Best match is shown once above (#80): exclude it from All so
-    // the All count equals the number of chips rendered.
+    // Best match is shown once above (#80): exclude it from All.
     const others = best ? unique.filter(w => w !== best) : unique;
-    if (others.length > 0) {
-      html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
-      html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
-    }
-    numberResult.innerHTML = html;
+    lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
+    shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
+    renderNumberResults(true);
     clearNumberBusy();
-    focusResultRegion(numberResult);
   } catch (err) {
     clearNumberBusy();
     if (err instanceof WordifierError) {
@@ -502,6 +522,17 @@ async function copyResultText(text) {
 function handleResultCopyClick(e) {
   const target = e && e.target;
   if (!target) return;
+  // Paginated results (#200): paint the next page, keep focus on the
+  // (re-created) Show more button while more remain.
+  if (target.dataset && typeof target.dataset.showMore === 'string') {
+    if (lastNumberSearch) {
+      shownOthersCount = Math.min(lastNumberSearch.others.length, shownOthersCount + RESULTS_PAGE_SIZE);
+      renderNumberResults(false);
+      const btn = document.getElementById('showMoreResults');
+      if (btn && typeof btn.focus === 'function') btn.focus();
+    }
+    return;
+  }
   // No-match recovery (#165): re-run with the suggested suffix.
   if (target.dataset && typeof target.dataset.retryValue === 'string') {
     numberInput.value = target.dataset.retryValue;
