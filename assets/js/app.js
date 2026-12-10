@@ -157,9 +157,44 @@ const numberInput = document.getElementById('numberInput');
 const numberResult = document.getElementById('numberResult');
 const numberError = document.getElementById('numberError');
 
+// Live cleaned-length counter + first invalid 0/1 position (#158).
+// Computed from the cleaned value only (same cleaning as submit);
+// display-only feedback — library validation rules are unchanged.
+const numberCounter = document.getElementById('numberCounter');
+const numberPositionHint = document.getElementById('numberPositionHint');
+function cleanedNumberValue() {
+  try {
+    return removeNonAlphaNumeric(numberInput.value);
+  } catch (_) {
+    return '';
+  }
+}
+function updateNumberCounter() {
+  if (!numberCounter) return;
+  const cleaned = cleanedNumberValue();
+  numberCounter.textContent = cleaned.length + ' / ' + MAX_NUMBER_LENGTH + ' characters';
+  numberCounter.classList.toggle('over', cleaned.length > MAX_NUMBER_LENGTH);
+  if (numberPositionHint) {
+    let msg = '';
+    if (/^[0-9]+$/.test(cleaned)) {
+      for (let i = 2; i < cleaned.length; i++) {
+        if (cleaned[i] === '0' || cleaned[i] === '1') {
+          msg = "'" + cleaned[i] + "' at cleaned position " + (i + 1) +
+            ' is not allowed after the first two digits.';
+          break;
+        }
+      }
+    }
+    numberPositionHint.textContent = msg;
+  }
+}
+numberInput.addEventListener('input', updateNumberCounter);
+updateNumberCounter();
+
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
+  updateNumberCounter();
   const value = numberInput.value.trim();
   // Demo-level fast reject (#101): a cleaned length over the shared
   // MAX_NUMBER_LENGTH (wordifier.js, mirrors Python #73) errors here,
@@ -300,17 +335,18 @@ wordsForm.addEventListener('submit', async (e) => {
 
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
-function wireClear(buttonId, inputEl, errorEl, resultEl) {
+function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
   const btn = document.getElementById(buttonId);
   if (!btn) return;
   btn.addEventListener('click', () => {
     inputEl.value = '';
     clearError(errorEl);
     resultEl.innerHTML = '';
+    if (typeof afterClear === 'function') afterClear();
     inputEl.focus();
   });
 }
-wireClear('numberClear', numberInput, numberError, numberResult);
+wireClear('numberClear', numberInput, numberError, numberResult, updateNumberCounter);
 wireClear('wordsClear', wordsInput, wordsError, wordsResult);
 
 function escapeHtml(str) {

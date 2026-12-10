@@ -211,6 +211,9 @@ nav.links a:hover::after{width:100%;}
   display:inline-block;
 }
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}
+.demo-meta{color:var(--muted);font-size:13px;margin-top:10px;}
+.demo-meta:empty{display:none;}
+.demo-meta.over,.demo-meta-warn{color:#B3432B;font-weight:600;}
 .example-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;}
 .example-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-right:2px;}
 .example-chip{
