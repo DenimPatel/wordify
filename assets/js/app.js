@@ -316,12 +316,12 @@ function renderNumberResults(focusAfter) {
     (lastNumberSearch.total === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
   if (best) {
     const isFavorite = loadStoredList(FAVORITES_KEY).includes(lastNumberSearch.query);
-    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(best)}" aria-label="Copy ${escapeHtml(best)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button>`;
+    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(best)}" aria-label="Copy ${escapeHtml(best)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(best)}">Pin to compare</button>`;
   }
   if (others.length > 0) {
     html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
     const visible = others.slice(0, shownOthersCount);
-    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
+    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(w)}" aria-label="Pin ${escapeHtml(w)} to compare">Pin</button>`).join('')}</div>`;
     const remaining = others.length - visible.length;
     if (remaining > 0) {
       html += '<button type="button" class="copy-btn show-more-btn" id="showMoreResults" data-show-more="1">Show more (' + remaining + ' more)</button>';
@@ -773,6 +773,106 @@ function wireFavoritesList() {
 wireFavoritesList();
 renderFavorites();
 
+// Comparison tray (#201): pin up to two finalists (best match or any
+// All chip, from current or past searches) side by side with number,
+// vanity form and matched-word length. Persists on-device; pinning a
+// third replaces the oldest with a visible notice.
+const COMPARE_KEY = 'wordify.compare.v1';
+function loadCompareList() {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const parsed = JSON.parse(localStorage.getItem(COMPARE_KEY) || '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter(e => e && typeof e.q === 'string' && typeof e.v === 'string')
+      : [];
+  } catch (_) {
+    return [];
+  }
+}
+function saveCompareList(list) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(COMPARE_KEY, JSON.stringify(list));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function compareWordLength(vanity) {
+  const m = /[A-Za-z]+/.exec(vanity);
+  return m ? m[0].length : 0;
+}
+function setCompareNotice(message) {
+  const notice = document.getElementById('compareNotice');
+  if (notice) notice.textContent = message;
+}
+function pinToCompare(vanity) {
+  if (!lastNumberSearch) {
+    announceCopyStatus('Run a search first.');
+    return;
+  }
+  const entry = { q: lastNumberSearch.query, v: vanity };
+  const list = loadCompareList();
+  if (list.some(e => e.q === entry.q && e.v === entry.v)) {
+    setCompareNotice('“' + vanity + '” is already pinned.');
+    return;
+  }
+  let notice = 'Pinned “' + vanity + '” to compare.';
+  if (list.length >= 2) {
+    const removed = list.shift();
+    notice = 'Pinned “' + vanity + '” — oldest (“' + removed.v + '”) replaced.';
+  }
+  list.push(entry);
+  saveCompareList(list);
+  renderCompare();
+  setCompareNotice(notice);
+}
+function renderCompare() {
+  const tray = document.getElementById('compareTray');
+  const grid = document.getElementById('compareGrid');
+  if (!tray || !grid) return;
+  const list = loadCompareList();
+  grid.innerHTML = list.map((e, i) =>
+    '<div class="compare-card">' +
+    '<p><strong>' + escapeHtml(e.v) + '</strong></p>' +
+    '<p class="compare-meta">Number: ' + escapeHtml(e.q) + ' · Word length: ' + compareWordLength(e.v) + '</p>' +
+    '<button type="button" class="copy-btn" data-copy="' + escapeHtml(e.v) + '" aria-label="Copy ' + escapeHtml(e.v) + '">Copy</button>' +
+    '<button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="' + escapeHtml(e.v) + '">Convert this</button>' +
+    '<button type="button" class="copy-btn" data-compare-remove="' + i + '" aria-label="Remove ' + escapeHtml(e.v) + ' from comparison">Remove</button>' +
+    '</div>').join('');
+  tray.hidden = list.length === 0;
+}
+const compareGridEl = document.getElementById('compareGrid');
+if (compareGridEl) {
+  compareGridEl.addEventListener('click', (e) => {
+    const target = e && e.target;
+    if (!target) return;
+    const removeBtn = storedListButton(target, 'compareRemove', '[data-compare-remove]');
+    if (removeBtn) {
+      const list = loadCompareList();
+      const index = Number(removeBtn.dataset.compareRemove);
+      if (index >= 0 && index < list.length) {
+        const removed = list.splice(index, 1)[0];
+        saveCompareList(list);
+        renderCompare();
+        setCompareNotice('Removed “' + removed.v + '” from comparison.');
+        if (list.length === 0) setCompareNotice('');
+      }
+      return;
+    }
+    const transferBtn = storedListButton(target, 'transferTarget', '[data-transfer-target]');
+    if (transferBtn) {
+      transferResultToPanel(transferBtn.dataset.transferTarget, transferBtn.dataset.value || '');
+      return;
+    }
+    const copyBtn = target.dataset && typeof target.dataset.copy === 'string'
+      ? target
+      : (typeof target.closest === 'function' ? target.closest('[data-copy]') : null);
+    if (copyBtn && typeof copyBtn.dataset.copy === 'string') copyResultText(copyBtn.dataset.copy);
+  });
+}
+renderCompare();
+
 // Batch conversion (#191): paste one number per line, get a per-line
 // best match or named error. Capped so a huge paste cannot freeze
 // the page; dictionary-gated like the single search.
@@ -1130,6 +1230,11 @@ function handleResultCopyClick(e) {
       const btn = document.getElementById('showMoreResults');
       if (btn && typeof btn.focus === 'function') btn.focus();
     }
+    return;
+  }
+  // Compare pinning (#201).
+  if (target.dataset && typeof target.dataset.comparePin === 'string') {
+    pinToCompare(target.dataset.comparePin);
     return;
   }
   // Favorite toggle on the best match (#163).
