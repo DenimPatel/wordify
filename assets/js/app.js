@@ -255,7 +255,7 @@ numberForm.addEventListener('submit', async (e) => {
     }
     let html = '';
     if (best) {
-      html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div>`;
+      html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
     }
     // Best match is shown once above (#80): exclude it from All so
     // the All count equals the number of chips rendered.
@@ -341,7 +341,7 @@ wordsForm.addEventListener('submit', async (e) => {
       const numberHtml = digitsOnly.length >= 3
         ? '<a class="result-number" href="tel:' + escapeHtml(telDigits) + '" aria-label="Call ' + escapeHtml(displayNumber) + '">' + escapeHtml(displayNumber) + '</a>'
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
-      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button>`;
+      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
@@ -426,10 +426,34 @@ async function copyResultText(text) {
 function handleResultCopyClick(e) {
   const target = e && e.target;
   if (!target) return;
+  // Transfer between panels (#161) takes precedence when present.
+  let transferBtn = null;
+  if (target.dataset && typeof target.dataset.transferTarget === 'string') transferBtn = target;
+  else if (typeof target.closest === 'function') transferBtn = target.closest('[data-transfer-target]');
+  if (transferBtn && transferBtn.dataset && typeof transferBtn.dataset.transferTarget === 'string') {
+    transferResultToPanel(transferBtn.dataset.transferTarget, transferBtn.dataset.value || '');
+    return;
+  }
   let btn = null;
   if (target.dataset && typeof target.dataset.copy === 'string') btn = target;
   else if (typeof target.closest === 'function') btn = target.closest('[data-copy]');
   if (btn && typeof btn.dataset.copy === 'string') copyResultText(btn.dataset.copy);
+}
+// Fill the other panel, activate its tab and submit there (#161).
+// Value assignment (never innerHTML) keeps transferred text data-only;
+// destination panels keep their dictionary/max-length rules.
+const TRANSFER_PANEL_INPUTS = { 'panel-words': 'wordsInput', 'panel-number': 'numberInput' };
+const TRANSFER_PANEL_FORMS = { 'panel-words': 'wordsForm', 'panel-number': 'numberForm' };
+function transferResultToPanel(panelId, value) {
+  const tab = demoTabs.find(t => t.dataset && t.dataset.target === panelId);
+  if (tab) activateDemoTab(tab);
+  const input = document.getElementById(TRANSFER_PANEL_INPUTS[panelId] || '');
+  const form = document.getElementById(TRANSFER_PANEL_FORMS[panelId] || '');
+  if (!input || !form) return;
+  input.value = value;
+  if (typeof form.requestSubmit === 'function') form.requestSubmit();
+  else if (typeof form.dispatchEvent === 'function') form.dispatchEvent(new Event('submit', { cancelable: true }));
+  if (typeof input.focus === 'function') input.focus();
 }
 numberResult.addEventListener('click', handleResultCopyClick);
 wordsResult.addEventListener('click', handleResultCopyClick);
