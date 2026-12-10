@@ -4,6 +4,7 @@ Module provides Wordifier with main functionality:
     all possible wordification of given phone number
     convert wordified number to phone number
 """
+from importlib.metadata import version as _dist_version
 from pathlib import Path
 
 from algorithm.dictionary import Dictionary
@@ -21,6 +22,27 @@ from utils.utils import (
 # 7246837468468, ~1s) while failing fast beyond it. words_to_number is
 # linear and intentionally unbounded.
 MAX_NUMBER_LENGTH = 13
+
+# Installed distribution version (#190); falls back to the pyproject
+# version for source checkouts that are not installed. Single source:
+# algorithm/__init__.py re-exports this as algorithm.__version__.
+try:
+    __version__ = _dist_version("wordify")
+except Exception:
+    __version__ = "0.1.0"
+
+__all__ = ["MAX_NUMBER_LENGTH", "Wordifier", "__version__"]
+
+
+def _validate_output_case(output_case):
+    # Opt-in presentation control (#189): default 'upper' preserves
+    # canonical output byte-for-byte; anything else is rejected with
+    # the same message text the JS port raises as WordifierError.
+    if output_case not in ("upper", "lower"):
+        raise ValueError(
+            f"Invalid output_case {output_case!r}: "
+            "expected 'upper' or 'lower'.")
+    return output_case
 
 class Wordifier:
     """
@@ -49,6 +71,45 @@ class Wordifier:
         wordifier = cls()
         wordifier.load_bundled_dictionary()
         return wordifier
+
+    # Introspection (#190): enough state to debug "why did I get ''?"
+    # (usually: dictionary never loaded) without reaching into privates.
+    # Python-only conveniences: the JS Wordifier wraps a Trie with no
+    # word count, so there is no mirrored len/version surface there.
+    __version__ = __version__
+
+    def __len__(self):
+        """Number of unique words currently loaded."""
+        return len(self.dictionary)
+
+    @property
+    def word_count(self):
+        """Unique loaded-word count (same value as ``len(self)``)."""
+        return len(self.dictionary)
+
+    @property
+    def is_dictionary_loaded(self):
+        """True once at least one word has been loaded."""
+        return len(self.dictionary) > 0
+
+    def __contains__(self, word):
+        """
+        ``word in wordifier`` membership test.
+
+        Total predicate (#190): returns False for non-strings, the
+        empty string, and words outside 'a'-'z' instead of raising,
+        so ``in`` is safe for probing arbitrary user input. Valid
+        lowercase words answer by actual dictionary membership.
+        """
+        if not isinstance(word, str) or not word:
+            return False
+        try:
+            return self.dictionary.search(word)
+        except ValueError:
+            return False
+
+    def __repr__(self):
+        return f"Wordifier(words={len(self.dictionary)})"
     
     def _is_valid_query(self, number_query):
         # ASCII digits only: str.isdigit() would accept unicode digits
@@ -71,11 +132,12 @@ class Wordifier:
                 "Digits after the first two cannot contain 0 or 1.")
         return True
 
-    def all_wordifications(self, number):
+    def all_wordifications(self, number, output_case="upper"):
         """
         Returns All wordification
         """
         ensure_str_type(number, "number")
+        _validate_output_case(output_case)
         query = remove_non_alpha_numeric(number)
         self._is_valid_query(query)
         result = []
@@ -85,24 +147,34 @@ class Wordifier:
             words = self.check_words_against_dictionary(all_combinations)
             for word in words:
                 ans = query[:i] + word + query[i+len(word):]
+                if output_case == "lower":
+                    ans = ans.lower()
                 result.append(ans)
         return result
 
     @staticmethod
-    def words_to_number(query_string):
+    def words_to_number(query_string, digits_only=False):
         """
         converts wordified phone number into numeric phone number
         """
         ensure_str_type(query_string, "query_string")
+        if not isinstance(digits_only, bool):
+            raise TypeError("digits_only must be a boolean.")
         if not query_string:
             raise ValueError("Cannot convert an empty string to a number.")
-        return string_to_number(query_string)
+        result = string_to_number(query_string)
+        if digits_only:
+            # Opt-in (#189): strip separators/punctuation, keep ASCII
+            # digits only. Default preserves them unchanged.
+            result = "".join(c for c in result if "0" <= c <= "9")
+        return result
 
-    def number_to_words(self, number):
+    def number_to_words(self, number, output_case="upper"):
         """
         Return word with biggest match
         """
         ensure_str_type(number, "number")
+        _validate_output_case(output_case)
         query = remove_non_alpha_numeric(number)
         result = ""
         last_word = ""
@@ -116,6 +188,8 @@ class Wordifier:
                 if len(word) >= len(last_word):
                     result = ans
                     last_word = word
+        if output_case == "lower":
+            result = result.lower()
         return result
 
 
@@ -149,6 +223,17 @@ class Wordifier:
         Add single word in the dictionary
         """
         self.dictionary.add_single_word(word)
+
+    def remove_single_word_from_dictionary(self, word):
+        """
+        Remove single word from the dictionary (#188 blocklist).
+
+        Returns True if the word was present (and is now excluded
+        from search/wordification), False if absent. Same TypeError/
+        ValueError validation as add_single_word_to_dictionary, with
+        no state mutation on rejection.
+        """
+        return self.dictionary.remove_single_word(word)
 
     def check_words_against_dictionary(self, all_combinations):
         """

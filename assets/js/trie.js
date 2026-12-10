@@ -46,6 +46,36 @@ class Trie {
     currentNode.isEndOfWord = true;
   }
 
+  remove(key) {
+    // Mirrors algorithm/trie.py remove (#188): validation runs before
+    // any node is touched (non-string -> TypeError, empty/invalid ->
+    // Error, the deliberate Trie asymmetry); only the end-of-word
+    // flag is cleared, so shared prefixes stay searchable.
+    if (typeof key !== 'string') {
+      const got = key === null ? 'null' : Array.isArray(key) ? 'array' : typeof key;
+      throw new TypeError(`Trie.remove key must be a string, got ${got}.`);
+    }
+    if (key.length === 0) {
+      throw new Error('Cannot remove an empty string from the Trie.');
+    }
+    for (let level = 0; level < key.length; level++) {
+      Trie.charToIndex(key[level]);
+    }
+    let currentNode = this.root;
+    for (let level = 0; level < key.length; level++) {
+      const index = Trie.charToIndex(key[level]);
+      if (!currentNode.children[index]) {
+        return false;
+      }
+      currentNode = currentNode.children[index];
+    }
+    if (!currentNode.isEndOfWord) {
+      return false;
+    }
+    currentNode.isEndOfWord = false;
+    return true;
+  }
+
   search(key) {
     let currentNode = this.root;
     for (let level = 0; level < key.length; level++) {

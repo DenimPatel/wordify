@@ -96,6 +96,28 @@ class Dictionary:
         self.data.insert(word_to_add)
         self.total_count = self.total_count + 1
 
+    def remove_single_word(self, word_to_remove):
+        """
+        Remove one word from the dictionary (#188, blocklist support).
+
+        Returns True if the word was present (``len()`` decrements
+        only then, since it counts unique words) and False if it was
+        absent. Rejects non-string words (TypeError naming str) and
+        the empty string (ValueError) with no state mutation; words
+        outside 'a'-'z' raise ValueError from Trie validation before
+        any mutation. Removing then re-adding a word restores it.
+        """
+        if not isinstance(word_to_remove, str):
+            raise TypeError(
+                f"word_to_remove must be str, got {type(word_to_remove).__name__}.")
+        if not word_to_remove:
+            raise ValueError("Cannot remove an empty word from the dictionary.")
+        if not self.data.search(word_to_remove):
+            return False
+        self.data.remove(word_to_remove)
+        self.total_count = self.total_count - 1
+        return True
+
     def search(self, word_to_search):
         """
         Search a word in dictionary

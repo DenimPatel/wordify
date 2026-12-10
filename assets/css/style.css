@@ -219,6 +219,25 @@ nav.links a:hover::after{width:100%;}
 .show-more-btn{margin-left:0;margin-top:14px;}
 .export-row{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;}
 .export-row .copy-btn{margin-left:0;}
+.recent-block{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.recent-block[hidden]{display:none;}
+.recent-remove{
+  min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink-soft);font-weight:700;font-size:15px;cursor:pointer;
+}
+.recent-remove:hover{background:var(--accent-tint);border-color:var(--accent);color:var(--accent-ink);}
+.recent-clear{
+  min-height:44px;padding:10px 12px;border:none;background:none;cursor:pointer;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-weight:700;font-size:13px;color:var(--muted);text-decoration:underline;
+}
+.recent-clear:hover{color:#B3432B;}
+.favorite-btn[aria-pressed="true"]{background:var(--accent-tint);border-color:var(--accent);}
+.batch-block{margin-top:26px;}
+.batch-input{display:block;width:100%;min-height:96px;margin-bottom:12px;resize:vertical;}
+.batch-list{margin:0;padding-left:22px;}
+.batch-list li{margin:4px 0;}
+.batch-error{color:#B3432B;font-weight:600;}
 .dictionary-retry{margin-top:12px;}
 .dictionary-retry[hidden]{display:none;}
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}
@@ -354,3 +373,27 @@ footer{padding:36px 0;}
   }
   .reveal{opacity:1;transform:none;}
 }
+/* Print (#192): only the active demo panel, its inputs (browsers
+   print field values) and results — no chrome, animation or chips. */
+@media print{
+  body{background:#fff;}
+  header,footer,.hero,#how,#faq,#contact,.demo-tabs,.example-chips,.recent-block,.skip-link,.trie-demo,.copy-btn,.export-row,.show-more-btn,.dictionary-retry,.demo-error,.batch-block textarea,.batch-block button{min-height:0;display:none !important;}
+  .demo-panel{display:none;}
+  .demo-panel.active{display:block;}
+  .demo-card{box-shadow:none;border:none;padding:0;}
+  .demo-result{border-top:none;}
+  .reveal{opacity:1 !important;transform:none !important;}
+  a[href^="tel:"]{color:#000;text-decoration:none;}
+}
+/* Large text (#195): modest bumps on principal demo/content text;
+   colours and layout (wrap-based) unchanged, safe at 320px. */
+html[data-text-size="large"] body{font-size:18px;}
+html[data-text-size="large"] .demo-input{font-size:17px;}
+html[data-text-size="large"] .demo-hint,
+html[data-text-size="large"] .demo-meta{font-size:15px;}
+html[data-text-size="large"] .demo-error{font-size:15px;}
+html[data-text-size="large"] .best-match,
+html[data-text-size="large"] .result-number{font-size:25px;}
+html[data-text-size="large"] .btn{font-size:16px;}
+html[data-text-size="large"] .faq-item p,
+html[data-text-size="large"] .how-card p{font-size:16px;}

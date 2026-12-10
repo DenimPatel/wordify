@@ -233,4 +233,60 @@ assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
   assert.strictEqual(helloTrie.searchMultiWords('helloworldx'), false);
 }
 
+// #188: word removal/blocklist. Fresh tries only (shared fixture trie
+// above stays untouched). Mirrors test/test_word_removal.py exactly:
+// remove present/absent/prefix, segmentation reflects removal, and
+// removing 'school' changes the canonical best match to STRAIN.
+{
+  const rmTrie = new Trie();
+  for (const word of ['car', 'card', 'cat', 'dog']) rmTrie.insert(word);
+  assert.strictEqual(rmTrie.remove('car'), true);
+  assert.strictEqual(rmTrie.search('car'), false);
+  assert.strictEqual(rmTrie.search('card'), true);
+  assert.strictEqual(rmTrie.searchMultiWords('card'), true);
+  assert.strictEqual(rmTrie.searchMultiWords('car'), false);
+  assert.strictEqual(rmTrie.remove('car'), false);
+  assert.strictEqual(rmTrie.remove('ca'), false);
+  assert.strictEqual(rmTrie.search('card'), true);
+  assert.strictEqual(rmTrie.remove('dog'), true);
+  assert.strictEqual(rmTrie.remove('cat'), true);
+  rmTrie.insert('car');
+  assert.strictEqual(rmTrie.search('car'), true);
+  assert.throws(() => rmTrie.remove(''), /Cannot remove an empty string/);
+  assert.throws(() => rmTrie.remove('ab`'), /Invalid character/);
+  assert.throws(() => rmTrie.remove(5), /Trie\.remove key must be a string/);
+
+  const schoolTrie = new Trie();
+  for (const word of words) schoolTrie.insert(word);
+  const schoolWordifier = new Wordifier(schoolTrie);
+  assert.strictEqual(schoolWordifier.numberToWords('9878724665'), '9878SCHOOL');
+  assert.strictEqual(schoolWordifier.removeSingleWordFromDictionary('school'), true);
+  assert.strictEqual(schoolWordifier.numberToWords('9878724665'), '98STRAIN65');
+  assert.strictEqual(schoolWordifier.removeSingleWordFromDictionary('school'), false);
+}
+
+// #189: opt-in output presentation controls. Mirrors
+// test/test_output_controls.py: defaults byte-identical, lower case,
+// digits-only conversion, identical rejection messages.
+{
+  assert.strictEqual(wordifier.numberToWords('9878724665'), '9878SCHOOL');
+  assert.strictEqual(wordifier.numberToWords('9878724665', { outputCase: 'upper' }), '9878SCHOOL');
+  assert.strictEqual(wordifier.numberToWords('9878724665', { outputCase: 'lower' }), '9878school');
+  assert.deepStrictEqual(fromVm(wordifier.allWordifications('9878724665', { outputCase: 'lower' })),
+    ['98strain65', '987train65', '9878school']);
+  assert.strictEqual(wordifier.numberToWords('2222222', { outputCase: 'lower' }), '');
+  expectWordifierError('outputCase mixed', () =>
+    wordifier.numberToWords('9878724665', { outputCase: 'mixed' }),
+    /Invalid output_case 'mixed': expected 'upper' or 'lower'\./);
+  expectWordifierError('allWordifications outputCase mixed', () =>
+    wordifier.allWordifications('9878724665', { outputCase: 'mixed' }),
+    /Invalid output_case 'mixed'/);
+  assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT'), '18-7877678');
+  assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT', { digitsOnly: true }), '187877678');
+  assert.strictEqual(Wordifier.wordsToNumber('9878SCHOOL', { digitsOnly: true }), '9878724665');
+  expectWordifierError('digitsOnly non-boolean', () =>
+    Wordifier.wordsToNumber('55PIZZA', { digitsOnly: 'yes' }),
+    /digits_only must be a boolean\./);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

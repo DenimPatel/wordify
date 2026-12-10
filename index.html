@@ -61,6 +61,7 @@
       <div class="eyebrow">Interactive</div>
       <h2>Try it yourself</h2>
       <p>Runs entirely in your browser — no server, no data leaves your device. Pick a mode below. Questions about the rules? See the <a href="#faq">FAQ</a>.</p>
+      <button type="button" class="btn btn-ghost" id="textSizeToggle" aria-pressed="false">Large text</button>
     </div>
 
     <div class="demo-tabs reveal" role="tablist" aria-label="Demo mode">
@@ -75,6 +76,7 @@
           <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" autocomplete="tel" aria-describedby="numberHint" value="9878724665">
           <button type="button" class="btn btn-ghost" id="numberClear" aria-label="Clear phone number">Clear</button>
           <button type="submit" class="btn btn-primary" id="numberSubmit">Wordify</button>
+          <button type="button" class="btn btn-ghost" id="numberPrint">Print</button>
         </form>
         <div class="number-preview" id="numberPreview"></div>
         <p class="demo-meta" id="numberCounter"></p>
@@ -93,7 +95,22 @@
           <button type="button" class="example-chip" data-value="48484827">48484827</button>
           <button type="button" class="example-chip" id="numberSurprise">Surprise me</button>
         </div>
+        <div class="recent-block" id="numberRecentsBlock" hidden>
+          <span class="example-label">Recent (this device):</span>
+          <span id="numberRecents"></span>
+          <button type="button" class="recent-clear" id="numberRecentsClear">Clear history</button>
+        </div>
+        <div class="recent-block" id="numberFavoritesBlock" hidden>
+          <span class="example-label">Favorites:</span>
+          <span id="numberFavorites"></span>
+        </div>
         <div class="demo-result" id="numberResult" role="status" aria-live="polite" tabindex="-1"></div>
+        <div class="batch-block">
+          <label class="demo-label" for="batchInput">Batch check — one number per line</label>
+          <textarea class="demo-input batch-input" id="batchInput" rows="4" placeholder="9878724665" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+          <button type="button" class="btn btn-ghost" id="batchRun">Wordify all</button>
+          <div class="demo-result" id="batchResult" role="status" aria-live="polite"></div>
+        </div>
       </div>
     </div>
 
@@ -104,6 +121,7 @@
           <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" aria-describedby="wordsHint" value="9878SCHOOL">
           <button type="button" class="btn btn-ghost" id="wordsClear" aria-label="Clear word or number">Clear</button>
           <button type="submit" class="btn btn-primary">Convert</button>
+          <button type="button" class="btn btn-ghost" id="wordsPrint">Print</button>
         </form>
         <div class="demo-error" id="wordsError" role="alert"></div>
         <p class="demo-hint" id="wordsHint">Letters are mapped back to their keypad digit; digits, spaces and ()-. punctuation pass through unchanged, but at least one letter is required. Only ASCII letters (A-Z) are supported — accented or other non-ASCII letters are rejected.</p>
@@ -116,6 +134,11 @@
           <button type="button" class="example-chip" data-value="37DREAM">37DREAM</button>
           <button type="button" class="example-chip" data-value="93WORLD">93WORLD</button>
           <button type="button" class="example-chip" id="wordsSurprise">Surprise me</button>
+        </div>
+        <div class="recent-block" id="wordsRecentsBlock" hidden>
+          <span class="example-label">Recent (this device):</span>
+          <span id="wordsRecents"></span>
+          <button type="button" class="recent-clear" id="wordsRecentsClear">Clear history</button>
         </div>
         <div class="demo-result" id="wordsResult" role="status" aria-live="polite" tabindex="-1"></div>
       </div>

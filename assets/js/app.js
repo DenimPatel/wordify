@@ -273,6 +273,25 @@ function focusResultRegion(resultEl) {
   if (resultEl && typeof resultEl.focus === 'function') resultEl.focus();
 }
 
+// Derive the best match from the single allWordifications() pass
+// (#156), mirroring Wordifier.numberToWords exactly: the longest
+// matched word wins and a later candidate wins ties (>=). The matched
+// word is the letter run in each result (digit prefix + word +
+// digit suffix), so no second exhaustive search is needed.
+function bestWordificationFromAll(all) {
+  let result = '';
+  let lastWord = '';
+  for (const ans of all) {
+    const m = /^[0-9]+([A-Za-z]+)/.exec(ans);
+    const word = m ? m[1] : '';
+    if (word.length >= lastWord.length) {
+      result = ans;
+      lastWord = word;
+    }
+  }
+  return result;
+}
+
 // Paginated All-results rendering (#200): the full match list is kept
 // in memory but only the first page paints, so many-match numbers do
 // not jank low-end phones with hundreds of chips. Count label and
@@ -287,7 +306,8 @@ function renderNumberResults(focusAfter) {
   let html = '<span class="visually-hidden">' + lastNumberSearch.total + ' ' +
     (lastNumberSearch.total === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
   if (best) {
-    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
+    const isFavorite = loadStoredList(FAVORITES_KEY).includes(lastNumberSearch.query);
+    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button>`;
   }
   if (others.length > 0) {
     html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
@@ -308,8 +328,11 @@ function renderNumberResults(focusAfter) {
   if (focusAfter) focusResultRegion(numberResult);
 }
 
-numberForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+let numberSearchSeq = 0;
+async function runNumberSearch(options) {
+  const focusAfter = !!(options && options.focusAfter);
+  const live = !!(options && options.live);
+  const seq = ++numberSearchSeq;
   clearError(numberError);
   lastNumberSearch = null;
   updateNumberCounter();
@@ -335,21 +358,21 @@ numberForm.addEventListener('submit', async (e) => {
     return;
   }
   setNumberBusy(true, 'Loading dictionary…');
-  await dictionaryReady;
-  if (!wordifier) {
-    clearNumberBusy();
-    showError(numberError, DICTIONARY_LOAD_ERROR);
-    return;
-  }
-  if (!value) {
-    clearNumberBusy();
-    numberResult.innerHTML = '';
-    showError(numberError, 'Please enter a phone number.');
-    return;
-  }
   try {
-    const best = wordifier.numberToWords(value);
+    await dictionaryReady;
+    if (seq !== numberSearchSeq) return; // stale live result (#154)
+    if (!wordifier) {
+      showError(numberError, DICTIONARY_LOAD_ERROR);
+      return;
+    }
+    if (!value) {
+      numberResult.innerHTML = '';
+      if (!live) showError(numberError, 'Please enter a phone number.');
+      return;
+    }
+  try {
     const all = wordifier.allWordifications(value);
+    const best = bestWordificationFromAll(all);
     const unique = [...new Set(all)];
     if (!best && unique.length === 0) {
       // Actionable recovery (#165): offer the last 7 digits as a new
@@ -364,18 +387,17 @@ numberForm.addEventListener('submit', async (e) => {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
       numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
-      clearNumberBusy();
-      focusResultRegion(numberResult);
+      recordRecent(RECENTS_NUMBER_KEY, value);
+      if (focusAfter) focusResultRegion(numberResult);
       return;
     }
     // Best match is shown once above (#80): exclude it from All.
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
-    renderNumberResults(true);
-    clearNumberBusy();
+    recordRecent(RECENTS_NUMBER_KEY, value);
+    renderNumberResults(focusAfter);
   } catch (err) {
-    clearNumberBusy();
     if (err instanceof WordifierError) {
       showError(numberError, err.message || NUMBER_INPUT_ERROR);
     } else {
@@ -384,6 +406,26 @@ numberForm.addEventListener('submit', async (e) => {
     }
     numberResult.innerHTML = '';
   }
+  } finally {
+    if (seq === numberSearchSeq) clearNumberBusy();
+  }
+}
+
+numberForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await runNumberSearch({ focusAfter: true, live: false });
+});
+
+// Live conversion while typing (#154): debounced Number searches
+// (the >13 fast-reject inside runNumberSearch still runs before any
+// dictionary wait). Live runs never steal focus (#169) and stale
+// results are dropped via the sequence guard in runNumberSearch.
+let numberLiveTimer = null;
+numberInput.addEventListener('input', () => {
+  if (numberLiveTimer) clearTimeout(numberLiveTimer);
+  numberLiveTimer = setTimeout(() => {
+    runNumberSearch({ focusAfter: false, live: true });
+  }, 300);
 });
 
 // Words -> Number
@@ -408,8 +450,9 @@ function asciiPreviewFor(value) {
   }
 }
 
-wordsForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+async function runWordsConversion(options) {
+  const focusAfter = !!(options && options.focusAfter);
+  const live = !!(options && options.live);
   try {
     clearError(wordsError);
     // Demo-level validation (#76) runs first, and there is no
@@ -427,7 +470,7 @@ wordsForm.addEventListener('submit', async (e) => {
     const value = (typeof rawValue === 'string' ? rawValue : String(rawValue ?? '')).trim();
     if (!value) {
       wordsResult.innerHTML = '';
-      showError(wordsError, 'Please enter a word or number.');
+      if (!live) showError(wordsError, 'Please enter a word or number.');
       return;
     }
     // Characters outside letters/digits/space/'()'-'/'.' are rejected
@@ -468,7 +511,8 @@ wordsForm.addEventListener('submit', async (e) => {
         ? '<a class="result-number" href="tel:' + escapeHtml(telDigits) + '" aria-label="Call ' + escapeHtml(displayNumber) + '">' + escapeHtml(displayNumber) + '</a>'
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
       wordsResult.innerHTML = '<span class="visually-hidden">Converted to ' + escapeHtml(digitsOnly) + '.</span>' + `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
-      focusResultRegion(wordsResult);
+      if (focusAfter) focusResultRegion(wordsResult);
+      recordRecent(RECENTS_WORDS_KEY, value);
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
@@ -499,7 +543,260 @@ wordsForm.addEventListener('submit', async (e) => {
     }
     wordsResult.innerHTML = '';
   }
+}
+
+wordsForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await runWordsConversion({ focusAfter: true, live: false });
 });
+
+// Live conversion while typing (#154): debounced, and still ungated
+// by the dictionary (#138 — wordsToNumber is static). Live runs
+// never steal focus (#169).
+let wordsLiveTimer = null;
+wordsInput.addEventListener('input', () => {
+  if (wordsLiveTimer) clearTimeout(wordsLiveTimer);
+  wordsLiveTimer = setTimeout(() => {
+    runWordsConversion({ focusAfter: false, live: true });
+  }, 300);
+});
+
+// Recent searches on-device (#162): last 10 submitted queries per
+// panel, stored only in localStorage — nothing leaves the device.
+// Storage failures (private mode, quota, no localStorage) degrade
+// silently to no-history; rendering always uses escapeHtml.
+const RECENTS_NUMBER_KEY = 'wordify.recents.number.v1';
+const RECENTS_WORDS_KEY = 'wordify.recents.words.v1';
+function loadStoredList(key) {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed.filter(v => typeof v === 'string') : [];
+  } catch (_) {
+    return [];
+  }
+}
+function saveStoredList(key, list) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(key, JSON.stringify(list));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function recordRecent(key, value) {
+  if (!value) return;
+  const list = loadStoredList(key).filter(v => v !== value);
+  list.unshift(value);
+  saveStoredList(key, list.slice(0, 10));
+  renderRecents();
+}
+function recentChipHtml(panel, value) {
+  return '<button type="button" class="example-chip recent-chip" data-recent-run="' + escapeHtml(value) + '">' + escapeHtml(value) + '</button>' +
+    '<button type="button" class="recent-remove" data-recent-remove="' + escapeHtml(value) + '" aria-label="Remove ' + escapeHtml(value) + ' from recent searches">×</button>';
+}
+function renderRecentList(panel, key, listId, blockId) {
+  const listEl = document.getElementById(listId);
+  const block = document.getElementById(blockId);
+  if (!listEl) return;
+  const list = loadStoredList(key);
+  listEl.innerHTML = list.map(v => recentChipHtml(panel, v)).join('');
+  if (block) block.hidden = list.length === 0;
+}
+function renderRecents() {
+  renderRecentList('number', RECENTS_NUMBER_KEY, 'numberRecents', 'numberRecentsBlock');
+  renderRecentList('words', RECENTS_WORDS_KEY, 'wordsRecents', 'wordsRecentsBlock');
+}
+function storedListButton(target, datasetKey, selector) {
+  if (target.dataset && typeof target.dataset[datasetKey] === 'string') return target;
+  if (typeof target.closest === 'function') return target.closest(selector);
+  return null;
+}
+function wireRecentList(listId, key, inputEl, formEl) {
+  const listEl = document.getElementById(listId);
+  if (!listEl) return;
+  listEl.addEventListener('click', (e) => {
+    const target = e && e.target;
+    if (!target) return;
+    const runBtn = storedListButton(target, 'recentRun', '[data-recent-run]');
+    if (runBtn) {
+      runDemoValue(inputEl, formEl, runBtn.dataset.recentRun);
+      return;
+    }
+    const removeBtn = storedListButton(target, 'recentRemove', '[data-recent-remove]');
+    if (removeBtn) {
+      saveStoredList(key, loadStoredList(key).filter(v => v !== removeBtn.dataset.recentRemove));
+      renderRecents();
+    }
+  });
+}
+function wireClearHistory(buttonId, key) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    saveStoredList(key, []);
+    renderRecents();
+    announceCopyStatus('Recent searches cleared.');
+  });
+}
+wireRecentList('numberRecents', RECENTS_NUMBER_KEY, numberInput, numberForm);
+wireRecentList('wordsRecents', RECENTS_WORDS_KEY, wordsInput, wordsForm);
+wireClearHistory('numberRecentsClear', RECENTS_NUMBER_KEY);
+wireClearHistory('wordsRecentsClear', RECENTS_WORDS_KEY);
+renderRecents();
+
+// Favorites (#163, builds on recents storage): starred best matches
+// persist separately from recents — clearing recents never touches
+// favorites. Toggle lives beside the best match; the list re-runs
+// the pinned number on activation.
+const FAVORITES_KEY = 'wordify.favorites.number.v1';
+function renderFavorites() {
+  const listEl = document.getElementById('numberFavorites');
+  const block = document.getElementById('numberFavoritesBlock');
+  if (!listEl) return;
+  const favorites = loadStoredList(FAVORITES_KEY);
+  listEl.innerHTML = favorites.map(v =>
+    '<button type="button" class="example-chip recent-chip" data-favorite-run="' + escapeHtml(v) + '">' + escapeHtml(v) + '</button>' +
+    '<button type="button" class="recent-remove" data-favorite-remove="' + escapeHtml(v) + '" aria-label="Remove ' + escapeHtml(v) + ' from favorites">×</button>').join('');
+  if (block) block.hidden = favorites.length === 0;
+}
+function toggleFavorite() {
+  if (!lastNumberSearch) {
+    announceCopyStatus('Run a search first.');
+    return;
+  }
+  const query = lastNumberSearch.query;
+  const favorites = loadStoredList(FAVORITES_KEY);
+  const isFavorite = favorites.includes(query);
+  saveStoredList(FAVORITES_KEY, isFavorite ? favorites.filter(v => v !== query) : [query, ...favorites]);
+  renderFavorites();
+  renderNumberResults(false);
+  const btn = document.getElementById('favoriteToggle');
+  if (btn && typeof btn.focus === 'function') btn.focus();
+  announceCopyStatus(isFavorite ? 'Removed ' + query + ' from favorites.' : 'Added ' + query + ' to favorites.');
+}
+function wireFavoritesList() {
+  const listEl = document.getElementById('numberFavorites');
+  if (!listEl) return;
+  listEl.addEventListener('click', (e) => {
+    const target = e && e.target;
+    if (!target) return;
+    const runBtn = storedListButton(target, 'favoriteRun', '[data-favorite-run]');
+    if (runBtn) {
+      runDemoValue(numberInput, numberForm, runBtn.dataset.favoriteRun);
+      return;
+    }
+    const removeBtn = storedListButton(target, 'favoriteRemove', '[data-favorite-remove]');
+    if (removeBtn) {
+      saveStoredList(FAVORITES_KEY, loadStoredList(FAVORITES_KEY).filter(v => v !== removeBtn.dataset.favoriteRemove));
+      renderFavorites();
+      renderNumberResults(false);
+    }
+  });
+}
+wireFavoritesList();
+renderFavorites();
+
+// Batch conversion (#191): paste one number per line, get a per-line
+// best match or named error. Capped so a huge paste cannot freeze
+// the page; dictionary-gated like the single search.
+const BATCH_MAX_LINES = 50;
+async function runBatchConversion() {
+  const input = document.getElementById('batchInput');
+  const output = document.getElementById('batchResult');
+  if (!input || !output) return;
+  const lines = String(input.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.length) {
+    output.innerHTML = '';
+    announceCopyStatus('Paste at least one number, one per line.');
+    return;
+  }
+  setNumberBusy(true, 'Searching…');
+  try {
+    await dictionaryReady;
+    if (!wordifier) {
+      output.innerHTML = '';
+      announceCopyStatus('Dictionary not loaded yet — try again in a moment.');
+      return;
+    }
+    const capped = lines.slice(0, BATCH_MAX_LINES);
+    const items = capped.map(line => {
+      try {
+        const best = bestWordificationFromAll(wordifier.allWordifications(line));
+        return '<li><strong>' + escapeHtml(line) + '</strong> → ' +
+          (best ? escapeHtml(best) : '<span class="demo-result-empty">No wordification found</span>') + '</li>';
+      } catch (err) {
+        const msg = err instanceof WordifierError ? err.message : 'Invalid number.';
+        return '<li><strong>' + escapeHtml(line) + '</strong> → <span class="batch-error">' + escapeHtml(msg) + '</span></li>';
+      }
+    });
+    let html = '<ol class="batch-list">' + items.join('') + '</ol>';
+    if (lines.length > BATCH_MAX_LINES) {
+      html += '<p class="demo-result-empty">Showing first ' + BATCH_MAX_LINES + ' of ' + lines.length + ' lines — split the list to check the rest.</p>';
+    } else {
+      html += '<p class="demo-result-empty">' + capped.length + ' number(s) checked.</p>';
+    }
+    output.innerHTML = html;
+  } finally {
+    clearNumberBusy();
+  }
+}
+const batchRunBtn = document.getElementById('batchRun');
+if (batchRunBtn) {
+  batchRunBtn.addEventListener('click', () => { runBatchConversion(); });
+}
+
+// Print buttons (#192): delegate to the browser print pipeline; the
+// @media print stylesheet keeps only the active panel and results.
+function wirePrint(buttonId) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    if (window && typeof window.print === 'function') window.print();
+  });
+}
+wirePrint('numberPrint');
+wirePrint('wordsPrint');
+
+// Text-size preference (#195): Standard/Large persisted on-device.
+// First visit follows the standard default; the choice survives
+// reloads and never changes colours (contrast pairs untouched).
+const TEXT_SIZE_KEY = 'wordify.textSize.v1';
+function applyTextSize(size) {
+  const large = size === 'large';
+  const root = document.documentElement;
+  if (root) {
+    if (!root.dataset) root.dataset = {};
+    root.dataset.textSize = large ? 'large' : 'standard';
+  }
+  const btn = document.getElementById('textSizeToggle');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(large));
+    btn.textContent = large ? 'Standard text' : 'Large text';
+  }
+}
+function storedTextSize() {
+  try {
+    if (typeof localStorage === 'undefined') return 'standard';
+    return localStorage.getItem(TEXT_SIZE_KEY) === 'large' ? 'large' : 'standard';
+  } catch (_) {
+    return 'standard';
+  }
+}
+applyTextSize(storedTextSize());
+const textSizeToggleBtn = document.getElementById('textSizeToggle');
+if (textSizeToggleBtn) {
+  textSizeToggleBtn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = root && root.dataset && root.dataset.textSize === 'large' ? 'standard' : 'large';
+    applyTextSize(next);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(TEXT_SIZE_KEY, next);
+    } catch (_) { /* storage unavailable: preference lasts this visit */ }
+  });
+}
 
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
@@ -640,9 +937,13 @@ function handleResultCopyClick(e) {
     }
     return;
   }
+  // Favorite toggle on the best match (#163).
+  if (target.dataset && typeof target.dataset.favoriteToggle === 'string') {
+    toggleFavorite();
+    return;
+  }
   // Full-set export actions (#172).
-  if (target.dataset && typeof target.dataset.export === 'string') {
-    if (target.dataset.export === 'copy-all') copyAllResults();
+  if (target.dataset && typeof target.dataset.export === 'string') {    if (target.dataset.export === 'copy-all') copyAllResults();
     else if (target.dataset.export === 'download') downloadNumberResults();
     else if (target.dataset.export === 'share') shareNumberResults();
     return;
