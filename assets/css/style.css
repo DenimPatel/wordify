@@ -238,6 +238,7 @@ nav.links a:hover::after{width:100%;}
 .batch-list{margin:0;padding-left:22px;}
 .batch-list li{margin:4px 0;}
 .batch-error{color:#B3432B;font-weight:600;}
+.word-check-form{margin-top:26px;}
 .readiness-check{margin-top:18px;background:var(--bg-alt);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;}
 .readiness-title{font-weight:700;margin:0 0 8px;}
 .readiness-check ul{margin:0;padding-left:20px;color:var(--ink-soft);font-size:14px;}

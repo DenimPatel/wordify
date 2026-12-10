@@ -85,6 +85,7 @@ if (initialDemoTab) activateDemoTab(initialDemoTab);
 
 // wordifier setup
 let wordifier = null;
+let dictionaryTrie = null;
 // Over file://, fetch('data/words.json') always fails (CORS) and refreshing
 // can never help (#78): skip the fetch and tell the user to serve over http.
 const isFileProtocol = !!(window.location && window.location.protocol === 'file:');
@@ -126,6 +127,7 @@ function loadDictionary() {
       const trie = new Trie();
       words.forEach(word => trie.insert(word));
       wordifier = new Wordifier(trie);
+      dictionaryTrie = trie;
       // Loaded-count trust signal (#194): derived from the payload
       // (unique words), never hard-coded, so it cannot drift.
       const dictionaryStatus = document.getElementById('dictionaryStatus');
@@ -152,6 +154,7 @@ const dictionaryRetryBtn = document.getElementById('dictionaryRetry');
 if (dictionaryRetryBtn) {
   dictionaryRetryBtn.addEventListener('click', () => {
     wordifier = null;
+    dictionaryTrie = null;
     dictionaryReady = loadDictionary();
   });
 }
@@ -817,6 +820,40 @@ async function runBatchConversion() {
 const batchRunBtn = document.getElementById('batchRun');
 if (batchRunBtn) {
   batchRunBtn.addEventListener('click', () => { runBatchConversion(); });
+}
+
+// Dictionary word checker (#199): single-word yes/no against the
+// loaded Trie, same dictionary-gated lifecycle as the Number panel.
+// Scope is always stated: absence from the built-in list does not
+// make a coined brand word unusable. No conversion is submitted.
+const wordCheckForm = document.getElementById('wordCheckForm');
+const wordCheckInput = document.getElementById('wordCheckInput');
+const wordCheckResult = document.getElementById('wordCheckResult');
+if (wordCheckForm && wordCheckInput && wordCheckResult) {
+  wordCheckForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const raw = String(wordCheckInput.value || '').trim();
+    if (!raw) {
+      wordCheckResult.innerHTML = '<p class="demo-result-empty">Type a word to check.</p>';
+      return;
+    }
+    await dictionaryReady;
+    if (!dictionaryTrie) {
+      wordCheckResult.innerHTML = '<p class="demo-result-empty">Dictionary still loading or failed to load — use Retry loading dictionary above, then check again.</p>';
+      return;
+    }
+    const word = raw.toLowerCase();
+    if (!/^[a-z]+$/.test(word)) {
+      wordCheckResult.innerHTML = '<p class="demo-result-empty">Only lowercase a–z letters can be checked (got “' + escapeHtml(raw) + '”) — remove digits, spaces and accented letters.</p>';
+      return;
+    }
+    const found = dictionaryTrie.search(word);
+    wordCheckResult.innerHTML =
+      '<p>' + (found
+        ? 'Yes — “' + escapeHtml(word) + '” is in the built-in dictionary.'
+        : 'No — “' + escapeHtml(word) + '” is not in the built-in dictionary.') + '</p>' +
+      '<p class="demo-result-empty">Scope: built-in word list only. Absence does not mean the word is unusable — coined brand words are simply not in the list.</p>';
+  });
 }
 
 // Print buttons (#192): delegate to the browser print pipeline; the

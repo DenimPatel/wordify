@@ -122,6 +122,14 @@
           <button type="button" class="btn btn-ghost" id="batchRun">Wordify all</button>
           <div class="demo-result" id="batchResult" role="status" aria-live="polite"></div>
         </div>
+        <form class="word-check-form" id="wordCheckForm">
+          <label class="demo-label" for="wordCheckInput">Is a word in the built-in dictionary?</label>
+          <div class="demo-form">
+            <input type="text" class="demo-input" id="wordCheckInput" placeholder="e.g. school" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+            <button type="submit" class="btn btn-ghost">Check word</button>
+          </div>
+          <div class="demo-result" id="wordCheckResult" role="status" aria-live="polite"></div>
+        </form>
       </div>
     </div>
 
