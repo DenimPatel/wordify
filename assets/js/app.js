@@ -326,7 +326,22 @@ wordsForm.addEventListener('submit', async (e) => {
     // wordsToNumber is static and needs only the character mapping.
     try {
       const number = Wordifier.wordsToNumber(value);
-      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div><div class="result-number">${escapeHtml(number)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(number)}" aria-label="Copy ${escapeHtml(number)}">Copy</button>`;
+      // Tap-to-call + readable grouping (#166): href and copy payload
+      // use digits only (leading + preserved when present); display
+      // groups 10-digit results as (AAA) BBB-CCCC. The vanity form in
+      // the Number panel stays plain text — never a tel: href.
+      const digitsOnly = number.replace(/[^0-9]/g, '');
+      const telDigits = (value.trim().charAt(0) === '+' ? '+' : '') + digitsOnly;
+      let displayNumber = number;
+      if (digitsOnly.length === 10) {
+        displayNumber = '(' + digitsOnly.slice(0, 3) + ') ' + digitsOnly.slice(3, 6) + '-' + digitsOnly.slice(6);
+      } else if (digitsOnly.length === 11 && digitsOnly.charAt(0) === '1') {
+        displayNumber = '+1 (' + digitsOnly.slice(1, 4) + ') ' + digitsOnly.slice(4, 7) + '-' + digitsOnly.slice(7);
+      }
+      const numberHtml = digitsOnly.length >= 3
+        ? '<a class="result-number" href="tel:' + escapeHtml(telDigits) + '" aria-label="Call ' + escapeHtml(displayNumber) + '">' + escapeHtml(displayNumber) + '</a>'
+        : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
+      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button>`;
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
