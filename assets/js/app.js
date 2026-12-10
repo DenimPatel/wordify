@@ -120,6 +120,14 @@ function loadDictionary() {
       const trie = new Trie();
       words.forEach(word => trie.insert(word));
       wordifier = new Wordifier(trie);
+      // Loaded-count trust signal (#194): derived from the payload
+      // (unique words), never hard-coded, so it cannot drift.
+      const dictionaryStatus = document.getElementById('dictionaryStatus');
+      if (dictionaryStatus) {
+        const uniqueCount = new Set(words).size;
+        dictionaryStatus.textContent = 'Built-in dictionary: ' + uniqueCount +
+          ' unique word' + (uniqueCount === 1 ? '' : 's') + ' loaded.';
+      }
       hideDictionaryRetry();
       const numberErrorEl = document.getElementById('numberError');
       if (numberErrorEl && numberErrorEl.textContent === DICTIONARY_LOAD_ERROR) {
