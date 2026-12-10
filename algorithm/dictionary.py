@@ -201,6 +201,15 @@ class Dictionary:
         self.total_count = self.total_count - 1
         return True
 
+    def segment_words(self, key: str) -> list[str] | None:
+        """
+        Segment a lowercase key into dictionary words, or None (#183).
+
+        Thin wrapper over Trie.segment_words (longest-first
+        deterministic reconstruction); see there for semantics.
+        """
+        return self.data.segment_words(key)
+
     def search(self, word_to_search: str) -> bool:
         """
         Search a word in dictionary

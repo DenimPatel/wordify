@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable
 from importlib.metadata import version as _dist_version
 from pathlib import Path
+from typing import Any
 
 from algorithm.dictionary import Dictionary
 from utils.utils import (
@@ -245,6 +246,53 @@ class Wordifier:
         if limit is not None:
             ranked = ranked[:limit]
         return ranked
+
+    def explain_wordification(self, number: str) -> dict[str, Any] | None:
+        """
+        Explain the best wordification for a number (#183).
+
+        Returns None when no wordification exists (same validation
+        errors as number_to_words for invalid input). Otherwise a
+        dict describing the number_to_words winner — including its
+        later-candidate tie-break — with keys: input (as passed),
+        cleaned, prefix (unchanged leading digits), word (matched
+        letters), segments (dictionary segmentation of the matched
+        word, longest-first), suffix (remaining digits),
+        matched_length, and result (the full wordification).
+        """
+        ensure_str_type(number, "number")
+        query = remove_non_alpha_numeric(number)
+        self._is_valid_query(query)
+        result = ""
+        result_word = ""
+        result_start = 2
+        last_word = ""
+        for i in range(2, len(query)):
+            query_to_combinations = query[i:]
+            all_combinations = self.find_all_combinations(query_to_combinations)
+            words = self.check_words_against_dictionary(all_combinations)
+            for word in words:
+                ans = query[:i] + word + query[i+len(word):]
+                if len(word) >= len(last_word):
+                    result = ans
+                    result_word = word
+                    result_start = i
+                    last_word = word
+        if not result:
+            return None
+        segments = self.dictionary.segment_words(result_word.lower())
+        if segments is None:
+            segments = [result_word.lower()]
+        return {
+            "input": number,
+            "cleaned": query,
+            "prefix": query[:result_start],
+            "word": result_word,
+            "segments": segments,
+            "suffix": query[result_start + len(result_word):],
+            "matched_length": len(result_word),
+            "result": result,
+        }
 
     def wordify_many(
         self, numbers: Iterable[str], collect_errors: bool = False

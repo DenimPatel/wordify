@@ -235,6 +235,48 @@ class Wordifier {
     return limit !== null ? ranked.slice(0, limit) : ranked;
   }
 
+  // Explain the best wordification (#183), mirroring Python
+  // explain_wordification: null when no match; otherwise prefix /
+  // word / segments (longest-first) / suffix / matchedLength /
+  // result for the numberToWords winner (later-tie-wins).
+  explainWordification(number) {
+    requireString(number, 'number');
+    const query = removeNonAlphaNumeric(number);
+    this._isValidQuery(query);
+    let result = '';
+    let resultWord = '';
+    let resultStart = 2;
+    let lastWord = '';
+    for (let i = 2; i < query.length; i++) {
+      const queryToCombinations = query.slice(i);
+      const allCombinations = findAllCombinations(queryToCombinations);
+      const words = this.checkWordsAgainstDictionary(allCombinations);
+      for (const word of words) {
+        const ans = query.slice(0, i) + word + query.slice(i + word.length);
+        if (word.length >= lastWord.length) {
+          result = ans;
+          resultWord = word;
+          resultStart = i;
+          lastWord = word;
+        }
+      }
+    }
+    if (!result) {
+      return null;
+    }
+    const segments = this.trie.segmentWords(resultWord.toLowerCase()) || [resultWord.toLowerCase()];
+    return {
+      input: number,
+      cleaned: query,
+      prefix: query.slice(0, resultStart),
+      word: resultWord,
+      segments,
+      suffix: query.slice(resultStart + resultWord.length),
+      matchedLength: resultWord.length,
+      result,
+    };
+  }
+
   static wordsToNumber(queryString, options) {
     requireString(queryString, 'queryString');
     const digitsOnly = options && options.digitsOnly !== undefined ? options.digitsOnly : false;

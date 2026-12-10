@@ -118,6 +118,60 @@ class Trie:
 
         return current_node is not None and current_node.is_end_of_the_word
 
+    def segment_words(self, key: str) -> list[str] | None:
+        """
+        Segment a lowercase key entirely into dictionary words (#183).
+
+        Deterministic reconstruction over the same bounded DP shape
+        as search_multi_words (no recursion/backtracking explosion):
+        first compute suffix-completability, then greedily take the
+        LONGEST completable word at each position. Returns the
+        segment list, or None when no full segmentation exists.
+        Empty input mirrors search_multi_words: [] when the root is
+        an end-of-word, else None. Invalid characters raise
+        ValueError via char_to_index validation up front.
+        """
+        for character in key:
+            self.char_to_index(character)
+        length = len(key)
+        if length == 0:
+            return [] if self.root.is_end_of_the_word else None
+        completable = [False] * (length + 1)
+        completable[length] = True
+        for start in range(length - 1, -1, -1):
+            node: TrieNode | None = self.root
+            for level in range(start, length):
+                if node is None:
+                    break
+                node = node.children[self.char_to_index(key[level])]
+                if node is None:
+                    break
+                if node.is_end_of_the_word and completable[level + 1]:
+                    completable[start] = True
+                    break
+        if not completable[0]:
+            return None
+        segments = []
+        pos = 0
+        while pos < length:
+            node = self.root
+            best_end = None
+            for level in range(pos, length):
+                if node is None:
+                    break
+                node = node.children[self.char_to_index(key[level])]
+                if node is None:
+                    break
+                if node.is_end_of_the_word and completable[level + 1]:
+                    best_end = level + 1
+            # completable[pos] guarantees best_end was set; the guard
+            # keeps mypy narrowing without an assert.
+            if best_end is None:
+                return None
+            segments.append(key[pos:best_end])
+            pos = best_end
+        return segments
+
     def search_multi_words(self, key: str) -> bool:
         """
         Search whether all words in input string is present or not

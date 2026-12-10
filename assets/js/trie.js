@@ -88,6 +88,55 @@ class Trie {
     return currentNode !== null && currentNode.isEndOfWord;
   }
 
+  // Segment a lowercase key entirely into dictionary words (#183),
+  // mirroring algorithm/trie.py segment_words: bounded suffix DP,
+  // then longest completable word at each position. Null when no
+  // full segmentation exists; [] for empty key iff root is word-end.
+  segmentWords(key) {
+    for (let level = 0; level < key.length; level++) {
+      Trie.charToIndex(key[level]);
+    }
+    const length = key.length;
+    if (length === 0) {
+      return this.root.isEndOfWord ? [] : null;
+    }
+    const completable = new Array(length + 1).fill(false);
+    completable[length] = true;
+    for (let start = length - 1; start >= 0; start--) {
+      let node = this.root;
+      for (let level = start; level < length; level++) {
+        if (node === null) break;
+        node = node.children[Trie.charToIndex(key[level])] || null;
+        if (node === null) break;
+        if (node.isEndOfWord && completable[level + 1]) {
+          completable[start] = true;
+          break;
+        }
+      }
+    }
+    if (!completable[0]) {
+      return null;
+    }
+    const segments = [];
+    let pos = 0;
+    while (pos < length) {
+      let node = this.root;
+      let bestEnd = null;
+      for (let level = pos; level < length; level++) {
+        if (node === null) break;
+        node = node.children[Trie.charToIndex(key[level])] || null;
+        if (node === null) break;
+        if (node.isEndOfWord && completable[level + 1]) {
+          bestEnd = level + 1;
+        }
+      }
+      if (bestEnd === null) return null;
+      segments.push(key.slice(pos, bestEnd));
+      pos = bestEnd;
+    }
+    return segments;
+  }
+
   searchMultiWords(key) {
     // Iterative DP over positions (#125), mirroring
     // algorithm/trie.py: reachable[i] means key.slice(0, i)

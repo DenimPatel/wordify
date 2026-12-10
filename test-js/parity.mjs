@@ -329,4 +329,40 @@ assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
     wordifier.rankedWordifications('9878724665', { minWordLength: 0 }), /min_word_length must be a positive integer\./);
 }
 
+// #183: explainable metadata. Mirrors test/test_explain_wordification.py:
+// canonical tie winner, multi-word segmentation, formatted input,
+// no-match null, identical validation. (JS key is matchedLength.)
+{
+  const explained = wordifier.explainWordification('9878724665');
+  assert.strictEqual(explained.input, '9878724665');
+  assert.strictEqual(explained.cleaned, '9878724665');
+  assert.strictEqual(explained.prefix, '9878');
+  assert.strictEqual(explained.word, 'SCHOOL');
+  assert.deepStrictEqual([...explained.segments], ['school']);
+  assert.strictEqual(explained.suffix, '');
+  assert.strictEqual(explained.matchedLength, 6);
+  assert.strictEqual(explained.result, '9878SCHOOL');
+
+  const multi = wordifier.explainWordification('9887246724665');
+  assert.strictEqual(multi.prefix, '98');
+  assert.strictEqual(multi.word, 'TRAINSCHOOL');
+  assert.deepStrictEqual([...multi.segments], ['train', 'school']);
+  assert.strictEqual(multi.matchedLength, 11);
+  assert.strictEqual(multi.result, '98TRAINSCHOOL');
+
+  const formatted = wordifier.explainWordification('(987) 872-4665');
+  assert.strictEqual(formatted.input, '(987) 872-4665');
+  assert.strictEqual(formatted.cleaned, '9878724665');
+  assert.strictEqual(formatted.result, '9878SCHOOL');
+  assert.strictEqual(wordifier.explainWordification('2222222'), null);
+  expectWordifierError('explain validation', () =>
+    wordifier.explainWordification('5550100'), /cannot contain 0 or 1/);
+
+  const segTrie = new Trie();
+  for (const word of ['a', 'ab', 'bc', 'c']) segTrie.insert(word);
+  assert.deepStrictEqual([...segTrie.segmentWords('abc')], ['ab', 'c']);
+  assert.strictEqual(segTrie.segmentWords('abcd'), null);
+  assert.strictEqual(segTrie.segmentWords(''), null);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);
