@@ -233,6 +233,11 @@ nav.links a:hover::after{width:100%;}
 }
 .recent-clear:hover{color:#B3432B;}
 .favorite-btn[aria-pressed="true"]{background:var(--accent-tint);border-color:var(--accent);}
+.batch-block{margin-top:26px;}
+.batch-input{display:block;width:100%;min-height:96px;margin-bottom:12px;resize:vertical;}
+.batch-list{margin:0;padding-left:22px;}
+.batch-list li{margin:4px 0;}
+.batch-error{color:#B3432B;font-weight:600;}
 .dictionary-retry{margin-top:12px;}
 .dictionary-retry[hidden]{display:none;}
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}

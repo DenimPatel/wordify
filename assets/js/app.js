@@ -699,6 +699,55 @@ function wireFavoritesList() {
 wireFavoritesList();
 renderFavorites();
 
+// Batch conversion (#191): paste one number per line, get a per-line
+// best match or named error. Capped so a huge paste cannot freeze
+// the page; dictionary-gated like the single search.
+const BATCH_MAX_LINES = 50;
+async function runBatchConversion() {
+  const input = document.getElementById('batchInput');
+  const output = document.getElementById('batchResult');
+  if (!input || !output) return;
+  const lines = String(input.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.length) {
+    output.innerHTML = '';
+    announceCopyStatus('Paste at least one number, one per line.');
+    return;
+  }
+  setNumberBusy(true, 'Searching…');
+  try {
+    await dictionaryReady;
+    if (!wordifier) {
+      output.innerHTML = '';
+      announceCopyStatus('Dictionary not loaded yet — try again in a moment.');
+      return;
+    }
+    const capped = lines.slice(0, BATCH_MAX_LINES);
+    const items = capped.map(line => {
+      try {
+        const best = bestWordificationFromAll(wordifier.allWordifications(line));
+        return '<li><strong>' + escapeHtml(line) + '</strong> → ' +
+          (best ? escapeHtml(best) : '<span class="demo-result-empty">No wordification found</span>') + '</li>';
+      } catch (err) {
+        const msg = err instanceof WordifierError ? err.message : 'Invalid number.';
+        return '<li><strong>' + escapeHtml(line) + '</strong> → <span class="batch-error">' + escapeHtml(msg) + '</span></li>';
+      }
+    });
+    let html = '<ol class="batch-list">' + items.join('') + '</ol>';
+    if (lines.length > BATCH_MAX_LINES) {
+      html += '<p class="demo-result-empty">Showing first ' + BATCH_MAX_LINES + ' of ' + lines.length + ' lines — split the list to check the rest.</p>';
+    } else {
+      html += '<p class="demo-result-empty">' + capped.length + ' number(s) checked.</p>';
+    }
+    output.innerHTML = html;
+  } finally {
+    clearNumberBusy();
+  }
+}
+const batchRunBtn = document.getElementById('batchRun');
+if (batchRunBtn) {
+  batchRunBtn.addEventListener('click', () => { runBatchConversion(); });
+}
+
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
 function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
