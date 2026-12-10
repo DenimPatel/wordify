@@ -215,6 +215,10 @@
       <div class="trie-demo-head">
         <h3>Watch the Trie search for a word</h3>
         <p>The dictionary is stored as a Trie — a tree where every step down spells one more letter. A word is "found" when a search ends exactly on a node marked as a word's end.</p>
+        <div class="trie-controls" id="trieControls">
+          <button type="button" class="btn btn-ghost" id="triePauseBtn" aria-pressed="false">Pause</button>
+          <button type="button" class="btn btn-ghost" id="trieStepBtn">Step</button>
+        </div>
       </div>
       <div class="trie-demo-body" aria-describedby="trieDescription">
         <svg class="trie-svg" viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -244,7 +248,7 @@
         <div class="trie-demo-status">
           <span class="trie-query-label">Searching for</span>
           <span class="trie-query" id="trieQuery">CAR</span>
-          <span class="trie-result" id="trieResult" role="status" aria-live="polite"></span>
+          <span class="trie-result" id="trieResult" role="status" aria-live="polite" tabindex="-1"></span>
         </div>
       </div>
     </div>

@@ -1496,14 +1496,69 @@ restoreShareState();
     });
   }
 
+  // Pause/step controls (#173): pause freezes timers and the current
+  // frame indefinitely; step renders the next search's final frame
+  // instantly and moves focus to the status line. Reduced-motion
+  // users keep the static frame and the controls are hidden there.
+  let paused = false;
+  let currentIndex = 0;
+  const pauseBtn = document.getElementById('triePauseBtn');
+  const stepBtn = document.getElementById('trieStepBtn');
+  const controlsRow = document.getElementById('trieControls');
+  function renderFinal(entry) {
+    resetTrie();
+    trieQueryEl.textContent = entry.word;
+    entry.nodes.forEach((nodeId, i) => {
+      const nodeEl = document.getElementById('node-' + nodeId);
+      if (!nodeEl) return;
+      if (i === entry.nodes.length - 1) {
+        nodeEl.classList.add(entry.found ? 'found' : 'notfound');
+      } else {
+        nodeEl.classList.add('active');
+      }
+    });
+    entry.edges.forEach(edgeKey => {
+      const edgeEl = document.getElementById(edgesByStep[edgeKey]);
+      if (edgeEl) edgeEl.classList.add('active');
+    });
+    trieResultEl.textContent = entry.found ? `✓ "${entry.word}" found` : `✗ "${entry.word}" not in dictionary`;
+    trieResultEl.classList.add(entry.found ? 'found' : 'notfound');
+  }
+  function setPaused(next) {
+    paused = next;
+    if (pauseBtn) {
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    }
+    if (paused) {
+      clearTimers();
+    } else if (!cancelled) {
+      loop(currentIndex);
+    }
+  }
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => setPaused(!paused));
+  }
+  if (stepBtn) {
+    stepBtn.addEventListener('click', () => {
+      if (!paused) setPaused(true);
+      clearTimers();
+      currentIndex = (currentIndex + 1) % searches.length;
+      renderFinal(searches[currentIndex]);
+      if (trieResultEl && typeof trieResultEl.focus === 'function') trieResultEl.focus();
+    });
+  }
+
   function loop(index) {
-    if (cancelled) return;
-    runSearch(searches[index % searches.length], () => loop(index + 1));
+    if (cancelled || paused) return;
+    currentIndex = index % searches.length;
+    runSearch(searches[currentIndex], () => loop(index + 1));
   }
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (prefersReducedMotion) {
+    if (controlsRow) controlsRow.hidden = true;
     const entry = searches[0];
     entry.nodes.forEach(nodeId => document.getElementById('node-' + nodeId).classList.add('active'));
     entry.edges.forEach(edgeKey => document.getElementById(edgesByStep[edgeKey]).classList.add('active'));
@@ -1518,7 +1573,8 @@ restoreShareState();
         if (e.isIntersecting && !started) {
           started = true;
           cancelled = false;
-          loop(0);
+          if (paused) renderFinal(searches[currentIndex]);
+          else loop(currentIndex);
         } else if (!e.isIntersecting && started) {
           started = false;
           cancelled = true;
