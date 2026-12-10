@@ -258,6 +258,13 @@ function setNumberBusy(busy, label) {
 }
 function clearNumberBusy() { setNumberBusy(false); }
 
+// After an explicit submit, land focus on the result region (#169) so
+// keyboard/screen-reader users meet the answer instead of hunting for
+// it. Submit-only by design: live-typing paths must never call this.
+function focusResultRegion(resultEl) {
+  if (resultEl && typeof resultEl.focus === 'function') resultEl.focus();
+}
+
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
@@ -312,11 +319,13 @@ numberForm.addEventListener('submit', async (e) => {
       } else if (candidate) {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
-      numberResult.innerHTML = '<p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
+      numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
       clearNumberBusy();
+      focusResultRegion(numberResult);
       return;
     }
-    let html = '';
+    let html = '<span class="visually-hidden">' + unique.length + ' ' +
+      (unique.length === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
     if (best) {
       html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
     }
@@ -329,6 +338,7 @@ numberForm.addEventListener('submit', async (e) => {
     }
     numberResult.innerHTML = html;
     clearNumberBusy();
+    focusResultRegion(numberResult);
   } catch (err) {
     clearNumberBusy();
     if (err instanceof WordifierError) {
@@ -406,7 +416,8 @@ wordsForm.addEventListener('submit', async (e) => {
       const numberHtml = digitsOnly.length >= 3
         ? '<a class="result-number" href="tel:' + escapeHtml(telDigits) + '" aria-label="Call ' + escapeHtml(displayNumber) + '">' + escapeHtml(displayNumber) + '</a>'
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
-      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
+      wordsResult.innerHTML = '<span class="visually-hidden">Converted to ' + escapeHtml(digitsOnly) + '.</span>' + `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
+      focusResultRegion(wordsResult);
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
