@@ -55,6 +55,8 @@ no_implicit_optional = true
 packages = ["algorithm", "utils", "data"]
 
 [tool.setuptools.package-data]
+algorithm = ["py.typed"]
+utils = ["py.typed"]
 data = [
     "char_number_correspodence.txt",
     "google_10000_medium.txt",
