@@ -147,6 +147,16 @@ lowercase `a`–`z`, and loading is atomic — an invalid token raises
 `ValueError` and leaves the dictionary unchanged. The bundled
 dictionary loads 5459 unique words.
 
+Native inputs (#181): paths may be `os.PathLike`; word lists from
+notebooks/generated sets can load without a temp file via
+`wordifier.add_words_from_iterable(words, normalize_case=False)`
+(returns new unique words added; blanks skipped, atomic).
+`normalize_case=True` lowercases entries before validation (default
+strict `a`–`z`). `wordifier.clear_dictionary()` empties the
+dictionary; `replace_dictionary_from_txt(path)` /
+`replace_dictionary_from_iterable(words)` swap atomically (a failed
+load leaves the current dictionary untouched).
+
 ## Assumptions:
 - For `number_to_words` / `all_wordifications`, after punctuation is removed, the cleaned number must be 3 to 13 digits long (`MAX_NUMBER_LENGTH = 13` in `algorithm/wordifier.py` is the enforced maximum). Inputs cleaning to fewer than 3 or more than 13 characters, or containing non-digit characters, raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1 (such inputs raise `ValueError`).

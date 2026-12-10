@@ -242,22 +242,62 @@ class Wordifier:
         return ranked
 
 
-    def add_words_to_dictionary(self, filename):
+    def add_words_to_dictionary(self, filename, normalize_case=False):
         """
         Add words from file in the dictionary
 
-        A missing path whose basename is the bundled dictionary
-        falls back to the packaged copy (#112), so the documented
-        relative ``data/google_10000_medium.txt`` path also works
-        installed / from any cwd; other missing paths re-raise.
+        ``filename`` may be a str or os.PathLike (#181). A missing
+        path whose basename is the bundled dictionary falls back to
+        the packaged copy (#112), so the documented relative
+        ``data/google_10000_medium.txt`` path also works installed /
+        from any cwd; other missing paths re-raise. With
+        normalize_case=True (#181) tokens are lowercased before the
+        strict a-z validation; default False is unchanged.
         """
         try:
-            self.dictionary.add_to_dictionary_from_txt(filename)
+            self.dictionary.add_to_dictionary_from_txt(filename, normalize_case)
         except FileNotFoundError:
             bundled = bundled_data_path("google_10000_medium.txt")
             if Path(filename).name != bundled.name or not bundled.is_file():
                 raise
-            self.dictionary.add_to_dictionary_from_txt(str(bundled))
+            self.dictionary.add_to_dictionary_from_txt(str(bundled), normalize_case)
+
+    def add_words_from_iterable(self, words, normalize_case=False):
+        """
+        Add words from any iterable of strings (#181).
+
+        Thin wrapper over Dictionary.add_words_from_iterable:
+        atomic (all validated before any insert), blanks skipped,
+        returns the number of NEW unique words added.
+        """
+        return self.dictionary.add_words_from_iterable(words, normalize_case)
+
+    def clear_dictionary(self):
+        """Remove every loaded word (#181)."""
+        self.dictionary.clear()
+
+    def replace_dictionary_from_txt(self, filename, normalize_case=False):
+        """
+        Replace the whole dictionary from a txt file (#181).
+
+        Atomic swap: the new dictionary is fully loaded first, so a
+        missing/invalid file raises and leaves the current
+        dictionary untouched; on success the old words are gone.
+        """
+        replacement = Dictionary()
+        replacement.add_to_dictionary_from_txt(filename, normalize_case)
+        self.dictionary = replacement
+
+    def replace_dictionary_from_iterable(self, words, normalize_case=False):
+        """
+        Replace the whole dictionary from an iterable (#181).
+
+        Atomic swap like replace_dictionary_from_txt: validation
+        failure leaves the current dictionary untouched.
+        """
+        replacement = Dictionary()
+        replacement.add_words_from_iterable(words, normalize_case)
+        self.dictionary = replacement
 
     def load_bundled_dictionary(self):
         """
