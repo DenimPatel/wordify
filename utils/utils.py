@@ -1,4 +1,3 @@
-
 """
 utility function to perform string manipulation/conversion/modification
 """
@@ -26,7 +25,7 @@ def bundled_data_path(filename: str) -> Path:
         return Path(str(packaged))
     return Path(__file__).resolve().parent.parent / "data" / filename
 
-_MAPPING_FILE = bundled_data_path("char_number_correspodence.txt")
+_MAPPING_FILE = bundled_data_path("char_number_correspondence.txt")
 
 # Single module-level digit->characters constant (#116), mirroring
 # NUMBER_TO_CHARACTERS in assets/js/wordifier.js. Tuple values keep
