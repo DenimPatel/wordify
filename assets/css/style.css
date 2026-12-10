@@ -13,6 +13,27 @@
   --maxw: 1080px;
   --shadow: 0 1px 2px rgba(28,28,26,0.04), 0 8px 24px rgba(28,28,26,0.05);
 }
+/* High contrast (#202): token set exceeding AA (all text pairs >= 7:1,
+   pinned by test_high_contrast.py). Independent of the light/dark
+   theme tokens; forced-colors mode (#148) still wins at UA level. */
+html[data-contrast="high"]{
+  --bg:#FFFFFF;
+  --bg-alt:#F2F2F2;
+  --surface:#FFFFFF;
+  --line:#595959;
+  --ink:#000000;
+  --ink-soft:#141414;
+  --muted:#2E2E2E;
+  --accent:#0A4A36;
+  --accent-ink:#04211A;
+  --accent-tint:#CFE8DD;
+  --shadow:none;
+}
+html[data-contrast="high"] ::placeholder{color:#2E2E2E;opacity:1;}
+html[data-contrast="high"] .trie-result.notfound{background:#F8DCD4;color:#7C2A17;}
+html[data-contrast="high"] .trie-node.notfound circle{stroke:#7C2A17;}
+html[data-contrast="high"] .trie-node.notfound text{fill:#7C2A17;}
+.contrast-toggle{padding:10px 12px;}
 *{box-sizing:border-box;}
 html{scroll-behavior:smooth;}
 body{

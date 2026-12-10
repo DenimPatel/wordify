@@ -958,6 +958,41 @@ if (textSizeToggleBtn) {
   });
 }
 
+// High-contrast preference (#202): header toggle applying the
+// html[data-contrast="high"] token set, persisted on-device with
+// aria-pressed. Independent of text-size; forced-colors (#148)
+// behaviour is untouched (UA colors still win there).
+const CONTRAST_KEY = 'wordify.contrast.v1';
+function applyContrastSetting(high) {
+  const root = document.documentElement;
+  if (root) {
+    if (!root.dataset) root.dataset = {};
+    root.dataset.contrast = high ? 'high' : 'standard';
+  }
+  const btn = document.getElementById('contrastToggle');
+  if (btn) btn.setAttribute('aria-pressed', String(high));
+}
+function storedContrast() {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    return localStorage.getItem(CONTRAST_KEY) === 'high';
+  } catch (_) {
+    return false;
+  }
+}
+applyContrastSetting(storedContrast());
+const contrastToggleBtn = document.getElementById('contrastToggle');
+if (contrastToggleBtn) {
+  contrastToggleBtn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = !(root && root.dataset && root.dataset.contrast === 'high');
+    applyContrastSetting(next);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(CONTRAST_KEY, next ? 'high' : 'standard');
+    } catch (_) { /* storage unavailable: preference lasts this visit */ }
+  });
+}
+
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
 function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
