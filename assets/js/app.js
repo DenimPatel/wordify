@@ -250,7 +250,18 @@ numberForm.addEventListener('submit', async (e) => {
     const all = wordifier.allWordifications(value);
     const unique = [...new Set(all)];
     if (!best && unique.length === 0) {
-      numberResult.innerHTML = '<p class="demo-result-empty">No wordification found for this number — try another one.</p>';
+      // Actionable recovery (#165): offer the last 7 digits as a new
+      // candidate (never auto-submitted); if that suffix itself breaks
+      // the 0/1 rule, say so instead of offering a doomed retry.
+      const candidate = cleaned.length > 7 ? cleaned.slice(-7) : '';
+      const candidateValid = candidate.length === 7 && !/[01]/.test(candidate.slice(2));
+      let recovery = '';
+      if (candidate && candidateValid) {
+        recovery = ' <button type="button" class="copy-btn recovery-btn" data-retry-value="' + escapeHtml(candidate) + '">Try last 7 digits (' + escapeHtml(candidate) + ')</button>';
+      } else if (candidate) {
+        recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
+      }
+      numberResult.innerHTML = '<p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
       return;
     }
     let html = '';
@@ -426,6 +437,16 @@ async function copyResultText(text) {
 function handleResultCopyClick(e) {
   const target = e && e.target;
   if (!target) return;
+  // No-match recovery (#165): re-run with the suggested suffix.
+  if (target.dataset && typeof target.dataset.retryValue === 'string') {
+    numberInput.value = target.dataset.retryValue;
+    updateNumberCounter();
+    if (typeof numberForm.requestSubmit === 'function') numberForm.requestSubmit();
+    else if (typeof numberForm.dispatchEvent === 'function') {
+      numberForm.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+    return;
+  }
   // Transfer between panels (#161) takes precedence when present.
   let transferBtn = null;
   if (target.dataset && typeof target.dataset.transferTarget === 'string') transferBtn = target;

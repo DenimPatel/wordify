@@ -180,7 +180,7 @@ def _static_sink_checks():
     failures = []
     for needle in ("escapeHtml(best)", "escapeHtml(w)",
                    "escapeHtml(digitsOnly)", "escapeHtml(displayNumber)",
-                   "escapeHtml(telDigits)"):
+                   "escapeHtml(telDigits)", "escapeHtml(candidate)"):
         if needle not in src:
             failures.append("missing %s in app.js" % needle)
     for raw in ("${best}", "${w}", "${number}", "${digitsOnly}", "${displayNumber}"):
