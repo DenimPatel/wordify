@@ -265,4 +265,28 @@ assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
   assert.strictEqual(schoolWordifier.removeSingleWordFromDictionary('school'), false);
 }
 
+// #189: opt-in output presentation controls. Mirrors
+// test/test_output_controls.py: defaults byte-identical, lower case,
+// digits-only conversion, identical rejection messages.
+{
+  assert.strictEqual(wordifier.numberToWords('9878724665'), '9878SCHOOL');
+  assert.strictEqual(wordifier.numberToWords('9878724665', { outputCase: 'upper' }), '9878SCHOOL');
+  assert.strictEqual(wordifier.numberToWords('9878724665', { outputCase: 'lower' }), '9878school');
+  assert.deepStrictEqual(fromVm(wordifier.allWordifications('9878724665', { outputCase: 'lower' })),
+    ['98strain65', '987train65', '9878school']);
+  assert.strictEqual(wordifier.numberToWords('2222222', { outputCase: 'lower' }), '');
+  expectWordifierError('outputCase mixed', () =>
+    wordifier.numberToWords('9878724665', { outputCase: 'mixed' }),
+    /Invalid output_case 'mixed': expected 'upper' or 'lower'\./);
+  expectWordifierError('allWordifications outputCase mixed', () =>
+    wordifier.allWordifications('9878724665', { outputCase: 'mixed' }),
+    /Invalid output_case 'mixed'/);
+  assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT'), '18-7877678');
+  assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT', { digitsOnly: true }), '187877678');
+  assert.strictEqual(Wordifier.wordsToNumber('9878SCHOOL', { digitsOnly: true }), '9878724665');
+  expectWordifierError('digitsOnly non-boolean', () =>
+    Wordifier.wordsToNumber('55PIZZA', { digitsOnly: 'yes' }),
+    /digits_only must be a boolean\./);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

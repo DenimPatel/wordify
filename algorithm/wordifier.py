@@ -22,6 +22,17 @@ from utils.utils import (
 # linear and intentionally unbounded.
 MAX_NUMBER_LENGTH = 13
 
+
+def _validate_output_case(output_case):
+    # Opt-in presentation control (#189): default 'upper' preserves
+    # canonical output byte-for-byte; anything else is rejected with
+    # the same message text the JS port raises as WordifierError.
+    if output_case not in ("upper", "lower"):
+        raise ValueError(
+            f"Invalid output_case {output_case!r}: "
+            "expected 'upper' or 'lower'.")
+    return output_case
+
 class Wordifier:
     """
     Main methods includes:
@@ -71,11 +82,12 @@ class Wordifier:
                 "Digits after the first two cannot contain 0 or 1.")
         return True
 
-    def all_wordifications(self, number):
+    def all_wordifications(self, number, output_case="upper"):
         """
         Returns All wordification
         """
         ensure_str_type(number, "number")
+        _validate_output_case(output_case)
         query = remove_non_alpha_numeric(number)
         self._is_valid_query(query)
         result = []
@@ -85,24 +97,34 @@ class Wordifier:
             words = self.check_words_against_dictionary(all_combinations)
             for word in words:
                 ans = query[:i] + word + query[i+len(word):]
+                if output_case == "lower":
+                    ans = ans.lower()
                 result.append(ans)
         return result
 
     @staticmethod
-    def words_to_number(query_string):
+    def words_to_number(query_string, digits_only=False):
         """
         converts wordified phone number into numeric phone number
         """
         ensure_str_type(query_string, "query_string")
+        if not isinstance(digits_only, bool):
+            raise TypeError("digits_only must be a boolean.")
         if not query_string:
             raise ValueError("Cannot convert an empty string to a number.")
-        return string_to_number(query_string)
+        result = string_to_number(query_string)
+        if digits_only:
+            # Opt-in (#189): strip separators/punctuation, keep ASCII
+            # digits only. Default preserves them unchanged.
+            result = "".join(c for c in result if "0" <= c <= "9")
+        return result
 
-    def number_to_words(self, number):
+    def number_to_words(self, number, output_case="upper"):
         """
         Return word with biggest match
         """
         ensure_str_type(number, "number")
+        _validate_output_case(output_case)
         query = remove_non_alpha_numeric(number)
         result = ""
         last_word = ""
@@ -116,6 +138,8 @@ class Wordifier:
                 if len(word) >= len(last_word):
                     result = ans
                     last_word = word
+        if output_case == "lower":
+            result = result.lower()
         return result
 
 

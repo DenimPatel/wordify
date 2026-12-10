@@ -34,6 +34,16 @@ function requireString(value, name) {
   }
 }
 
+// Opt-in presentation control (#189), mirroring Python
+// _validate_output_case: default 'upper' is byte-identical to canonical.
+function checkOutputCase(options) {
+  const outputCase = options && options.outputCase !== undefined ? options.outputCase : 'upper';
+  if (outputCase !== 'upper' && outputCase !== 'lower') {
+    throw new WordifierError("Invalid output_case '" + outputCase + "': expected 'upper' or 'lower'.");
+  }
+  return outputCase;
+}
+
 function findNumberToCharacterMapping(digit) {
   const chars = NUMBER_TO_CHARACTERS[digit];
   // Return a copy (#124): callers must not mutate the shared constant.
@@ -140,8 +150,9 @@ class Wordifier {
     return foundWords;
   }
 
-  allWordifications(number) {
+  allWordifications(number, options) {
     requireString(number, 'number');
+    const outputCase = checkOutputCase(options);
     const query = removeNonAlphaNumeric(number);
     this._isValidQuery(query);
     const result = [];
@@ -150,14 +161,16 @@ class Wordifier {
       const allCombinations = findAllCombinations(queryToCombinations);
       const words = this.checkWordsAgainstDictionary(allCombinations);
       for (const word of words) {
-        result.push(query.slice(0, i) + word + query.slice(i + word.length));
+        const ans = query.slice(0, i) + word + query.slice(i + word.length);
+        result.push(outputCase === 'lower' ? ans.toLowerCase() : ans);
       }
     }
     return result;
   }
 
-  numberToWords(number) {
+  numberToWords(number, options) {
     requireString(number, 'number');
+    const outputCase = checkOutputCase(options);
     const query = removeNonAlphaNumeric(number);
     this._isValidQuery(query);
     let result = '';
@@ -174,14 +187,19 @@ class Wordifier {
         }
       }
     }
-    return result;
+    return outputCase === 'lower' ? result.toLowerCase() : result;
   }
 
-  static wordsToNumber(queryString) {
+  static wordsToNumber(queryString, options) {
     requireString(queryString, 'queryString');
+    const digitsOnly = options && options.digitsOnly !== undefined ? options.digitsOnly : false;
+    if (typeof digitsOnly !== 'boolean') {
+      throw new WordifierError('digits_only must be a boolean.');
+    }
     if (!queryString) {
       throw new WordifierError('Cannot convert an empty string to a number.');
     }
-    return stringToNumber(queryString);
+    const result = stringToNumber(queryString);
+    return digitsOnly ? result.replace(/[^0-9]/g, '') : result;
   }
 }
