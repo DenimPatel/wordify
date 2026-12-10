@@ -707,6 +707,37 @@ document.querySelectorAll('.example-chip').forEach(chip => {
   });
 });
 
+// Hero example + Surprise-me pickers (#174): seed each panel from a
+// curated pool. Every number-pool entry is verified to produce at
+// least one wordification with the bundled dictionary (see
+// test_app_surprise_pool.py); words-pool entries always convert.
+const SURPRISE_NUMBERS = ['9878724665', '5574992', '7274686', '2327753', '6366843', '48484827'];
+const SURPRISE_WORDS = ['9878SCHOOL', '55PIZZA', '55PARTY', '24BOOKS', '37DREAM', '93WORLD'];
+function runDemoValue(inputEl, formEl, value) {
+  inputEl.value = value;
+  if (typeof formEl.requestSubmit === 'function') formEl.requestSubmit();
+  else if (typeof formEl.dispatchEvent === 'function') {
+    formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+}
+const heroExample = document.getElementById('heroExample');
+if (heroExample) {
+  heroExample.addEventListener('click', () => {
+    const tab = demoTabs.find(t => t.dataset && t.dataset.target === 'panel-number');
+    if (tab) activateDemoTab(tab);
+    runDemoValue(numberInput, numberForm, '9878724665');
+  });
+}
+function wireSurprise(buttonId, pool, inputEl, formEl) {
+  const btn = document.getElementById(buttonId);
+  if (!btn || !pool.length) return;
+  btn.addEventListener('click', () => {
+    runDemoValue(inputEl, formEl, pool[Math.floor(Math.random() * pool.length)]);
+  });
+}
+wireSurprise('numberSurprise', SURPRISE_NUMBERS, numberInput, numberForm);
+wireSurprise('wordsSurprise', SURPRISE_WORDS, wordsInput, wordsForm);
+
 // trie search animation
 (function () {
   const svg = document.querySelector('.trie-svg');
