@@ -157,6 +157,17 @@ dictionary; `replace_dictionary_from_txt(path)` /
 `replace_dictionary_from_iterable(words)` swap atomically (a failed
 load leaves the current dictionary untouched).
 
+Batch use (#187): reuse one loaded instance for a whole list with
+`wordifier.wordify_many(numbers)` (order-preserving; invalid items
+raise by default, or yield `None` with `collect_errors=True`).
+Generation cost is exponential in cleaned length: typical 10-digit
+numbers are fast, but pathological 13-digit inputs (e.g. all `9`s)
+can take tens of seconds to exhaust — set job timeouts accordingly.
+After loading, conversions only read the dictionary, so concurrent
+calls on one instance are safe in CPython provided the dictionary
+is not mutated (add/remove/replace/clear) from another thread
+meanwhile.
+
 ## Assumptions:
 - For `number_to_words` / `all_wordifications`, after punctuation is removed, the cleaned number must be 3 to 13 digits long (`MAX_NUMBER_LENGTH = 13` in `algorithm/wordifier.py` is the enforced maximum). Inputs cleaning to fewer than 3 or more than 13 characters, or containing non-digit characters, raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1 (such inputs raise `ValueError`).

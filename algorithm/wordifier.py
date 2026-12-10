@@ -241,6 +241,55 @@ class Wordifier:
             ranked = ranked[:limit]
         return ranked
 
+    def wordify_many(self, numbers, collect_errors=False):
+        """
+        Best wordification for each number, in input order (#187).
+
+        Loads nothing itself: reuse one already-loaded instance for
+        the whole list instead of reloading the dictionary per
+        number. ``numbers`` must be an iterable of phone-number
+        strings (a bare string is rejected so a single number is
+        not silently treated as many one-character numbers).
+
+        Error policy: with collect_errors=False (default) the first
+        invalid item raises its usual TypeError/ValueError and no
+        partial list is returned. With collect_errors=True invalid
+        items yield None in place and processing continues.
+
+        Cost warning: generation is exponential in cleaned length
+        (3^n-4^n combinations per start position). Typical 10-digit
+        numbers answer in well under a second; pathological
+        13-digit inputs (e.g. all 9s, four letters per digit) took
+        ~21s to exhaust on the reference machine — budget timeouts
+        for batch jobs accordingly.
+
+        Reuse/thread-safety: after loading, number_to_words /
+        all_wordifications / ranked_wordifications / wordify_many
+        only read the Trie, so concurrent calls on one instance are
+        safe in CPython (GIL) — provided nobody mutates the
+        dictionary (add/remove/replace/clear) concurrently. Do not
+        mutate from another thread while conversions are running.
+        """
+        if isinstance(numbers, str) or isinstance(numbers, bytes):
+            raise TypeError(
+                "numbers must be an iterable of phone-number strings, "
+                "not a single string.")
+        try:
+            iterator = iter(numbers)
+        except TypeError:
+            raise TypeError(
+                "numbers must be an iterable of phone-number strings, "
+                f"got {type(numbers).__name__}.") from None
+        results = []
+        for number in iterator:
+            try:
+                results.append(self.number_to_words(number))
+            except (TypeError, ValueError):
+                if not collect_errors:
+                    raise
+                results.append(None)
+        return results
+
 
     def add_words_to_dictionary(self, filename, normalize_case=False):
         """
