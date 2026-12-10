@@ -385,3 +385,15 @@ footer{padding:36px 0;}
   .reveal{opacity:1 !important;transform:none !important;}
   a[href^="tel:"]{color:#000;text-decoration:none;}
 }
+/* Large text (#195): modest bumps on principal demo/content text;
+   colours and layout (wrap-based) unchanged, safe at 320px. */
+html[data-text-size="large"] body{font-size:18px;}
+html[data-text-size="large"] .demo-input{font-size:17px;}
+html[data-text-size="large"] .demo-hint,
+html[data-text-size="large"] .demo-meta{font-size:15px;}
+html[data-text-size="large"] .demo-error{font-size:15px;}
+html[data-text-size="large"] .best-match,
+html[data-text-size="large"] .result-number{font-size:25px;}
+html[data-text-size="large"] .btn{font-size:16px;}
+html[data-text-size="large"] .faq-item p,
+html[data-text-size="large"] .how-card p{font-size:16px;}

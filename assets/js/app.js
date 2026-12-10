@@ -760,6 +760,44 @@ function wirePrint(buttonId) {
 wirePrint('numberPrint');
 wirePrint('wordsPrint');
 
+// Text-size preference (#195): Standard/Large persisted on-device.
+// First visit follows the standard default; the choice survives
+// reloads and never changes colours (contrast pairs untouched).
+const TEXT_SIZE_KEY = 'wordify.textSize.v1';
+function applyTextSize(size) {
+  const large = size === 'large';
+  const root = document.documentElement;
+  if (root) {
+    if (!root.dataset) root.dataset = {};
+    root.dataset.textSize = large ? 'large' : 'standard';
+  }
+  const btn = document.getElementById('textSizeToggle');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(large));
+    btn.textContent = large ? 'Standard text' : 'Large text';
+  }
+}
+function storedTextSize() {
+  try {
+    if (typeof localStorage === 'undefined') return 'standard';
+    return localStorage.getItem(TEXT_SIZE_KEY) === 'large' ? 'large' : 'standard';
+  } catch (_) {
+    return 'standard';
+  }
+}
+applyTextSize(storedTextSize());
+const textSizeToggleBtn = document.getElementById('textSizeToggle');
+if (textSizeToggleBtn) {
+  textSizeToggleBtn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = root && root.dataset && root.dataset.textSize === 'large' ? 'standard' : 'large';
+    applyTextSize(next);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(TEXT_SIZE_KEY, next);
+    } catch (_) { /* storage unavailable: preference lasts this visit */ }
+  });
+}
+
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
 function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
