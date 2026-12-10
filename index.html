@@ -10,13 +10,14 @@
 <meta property="og:description" content="Wordify finds memorable word substitutions for phone numbers using a dictionary-backed keypad search, and converts them back again.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://denimpatel.github.io/wordify/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://denimpatel.github.io/wordify/assets/social-card.svg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://denimpatel.github.io/wordify/assets/social-card.svg">
 <meta name="twitter:title" content="Wordify — Turn phone numbers into words">
 <meta name="twitter:description" content="Wordify finds memorable word substitutions for phone numbers using a dictionary-backed keypad search, and converts them back again.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231C1C1A'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='16' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
 <!-- No-JS (#92): .reveal is hidden in CSS until app.js reveals it on scroll;
      without JS nothing adds .is-visible, so show the content statically. -->
@@ -33,6 +34,8 @@
       <a href="#how">How it works</a>
     </nav>
     <div style="display:flex;align-items:center;gap:14px;">
+      <button type="button" class="btn btn-ghost contrast-toggle" id="themeToggle" aria-pressed="false" aria-label="Theme: system">Theme: System</button>
+      <button type="button" class="btn btn-ghost contrast-toggle" id="contrastToggle" aria-pressed="false" aria-label="Toggle high contrast">Contrast</button>
       <a href="#demo" class="nav-cta">Try it</a>
       <button class="menu-btn" id="menuBtn" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
     </div>
@@ -50,11 +53,11 @@
       <a href="#demo" class="btn btn-primary">Try the demo</a>
       <a href="https://github.com/DenimPatel/wordify" target="_blank" rel="noopener" class="btn btn-ghost">View source</a>
     </div>
-    <div class="hero-example">
+    <a href="#demo" class="hero-example" id="heroExample" aria-label="Try 9878724665 → 9878SCHOOL in the demo">
       <span class="num">9878724665</span>
       <span class="arrow">→</span>
       <span class="word">9878SCHOOL</span>
-    </div>
+    </a>
   </div>
 </section>
 
@@ -63,7 +66,10 @@
     <div class="section-head reveal">
       <div class="eyebrow">Interactive</div>
       <h2>Try it yourself</h2>
-      <p>Runs entirely in your browser — no server, no data leaves your device. Pick a mode below.</p>
+      <p>Runs entirely in your browser — no server, no data leaves your device. Pick a mode below. Questions about the rules? See the <a href="#faq">FAQ</a>.</p>
+      <button type="button" class="btn btn-ghost" id="textSizeToggle" aria-pressed="false">Large text</button>
+      <button type="button" class="btn btn-ghost" id="copyLinkBtn">Copy link</button>
+      <p class="demo-hint">Keyboard shortcuts: Alt+1 focuses the phone number field, Alt+2 focuses the words field, Esc returns focus to the panel tab.</p>
     </div>
 
     <div class="demo-tabs reveal" role="tablist" aria-label="Demo mode">
@@ -75,10 +81,17 @@
       <div class="demo-card reveal">
         <label class="demo-label" for="numberInput">Phone number</label>
         <form class="demo-form" id="numberForm">
-          <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" aria-describedby="numberHint" value="9878724665">
-          <button type="submit" class="btn btn-primary">Wordify</button>
+          <input type="text" class="demo-input" id="numberInput" placeholder="e.g. 9878724665" inputmode="numeric" autocomplete="tel" aria-describedby="numberHint" value="9878724665">
+          <button type="button" class="btn btn-ghost" id="numberClear" aria-label="Clear phone number">Clear</button>
+          <button type="submit" class="btn btn-primary" id="numberSubmit">Wordify</button>
+          <button type="button" class="btn btn-ghost" id="numberPrint">Print</button>
         </form>
+        <div class="number-preview" id="numberPreview"></div>
+        <p class="demo-meta" id="numberCounter"></p>
+        <p class="demo-meta" id="dictionaryStatus"></p>
+        <p class="demo-meta demo-meta-warn" id="numberPositionHint"></p>
         <div class="demo-error" id="numberError" role="alert"></div>
+        <button type="button" class="btn btn-ghost dictionary-retry" id="dictionaryRetry" hidden>Retry loading dictionary</button>
         <p class="demo-hint" id="numberHint">The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1. Up to 13 characters are allowed once punctuation is removed.</p>
         <div class="example-chips" id="numberExamples">
           <span class="example-label">Try:</span>
@@ -88,8 +101,50 @@
           <button type="button" class="example-chip" data-value="2327753">2327753</button>
           <button type="button" class="example-chip" data-value="6366843">6366843</button>
           <button type="button" class="example-chip" data-value="48484827">48484827</button>
+          <button type="button" class="example-chip" id="numberSurprise">Surprise me</button>
         </div>
-        <div class="demo-result" id="numberResult" role="status" aria-live="polite"></div>
+        <div class="recent-block" id="numberRecentsBlock" hidden>
+          <span class="example-label">Recent (this device):</span>
+          <span id="numberRecents"></span>
+          <button type="button" class="recent-clear" id="numberRecentsClear">Clear history</button>
+        </div>
+        <div class="recent-block" id="numberFavoritesBlock" hidden>
+          <span class="example-label">Favorites:</span>
+          <span id="numberFavorites"></span>
+        </div>
+        <div class="compare-tray" id="compareTray" hidden>
+          <p class="compare-title">Compare finalists</p>
+          <div class="compare-grid" id="compareGrid"></div>
+          <p class="demo-result-empty" id="compareNotice" role="status"></p>
+        </div>
+        <div class="all-filter-row" id="allFilterRow" hidden>
+          <label class="example-label" for="allFilterInput">Filter matches:</label>
+          <input type="text" class="demo-input all-filter-input" id="allFilterInput" placeholder="e.g. train" autocomplete="off" autocorrect="off" spellcheck="false">
+        </div>
+        <div class="demo-result" id="numberResult" role="status" aria-live="polite" tabindex="-1"></div>
+        <div class="readiness-check">
+          <p class="readiness-title">Before you use a number like this</p>
+          <ul>
+            <li>Wordify does not reserve, register or check availability for any number.</li>
+            <li>Check availability with your carrier or numbering provider.</li>
+            <li>Check trademark risk and matching domain/social handles yourself.</li>
+          </ul>
+          <p class="readiness-note">This checklist is general information, not legal advice.</p>
+        </div>
+        <div class="batch-block">
+          <label class="demo-label" for="batchInput">Batch check — one number per line</label>
+          <textarea class="demo-input batch-input" id="batchInput" rows="4" placeholder="9878724665" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+          <button type="button" class="btn btn-ghost" id="batchRun">Wordify all</button>
+          <div class="demo-result" id="batchResult" role="status" aria-live="polite"></div>
+        </div>
+        <form class="word-check-form" id="wordCheckForm">
+          <label class="demo-label" for="wordCheckInput">Is a word in the built-in dictionary?</label>
+          <div class="demo-form">
+            <input type="text" class="demo-input" id="wordCheckInput" placeholder="e.g. school" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+            <button type="submit" class="btn btn-ghost">Check word</button>
+          </div>
+          <div class="demo-result" id="wordCheckResult" role="status" aria-live="polite"></div>
+        </form>
       </div>
     </div>
 
@@ -97,8 +152,10 @@
       <div class="demo-card reveal">
         <label class="demo-label" for="wordsInput">Word or number</label>
         <form class="demo-form" id="wordsForm">
-          <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" aria-describedby="wordsHint" value="9878SCHOOL">
+          <input type="text" class="demo-input" id="wordsInput" placeholder="e.g. 9878SCHOOL" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" aria-describedby="wordsHint" value="9878SCHOOL">
+          <button type="button" class="btn btn-ghost" id="wordsClear" aria-label="Clear word or number">Clear</button>
           <button type="submit" class="btn btn-primary">Convert</button>
+          <button type="button" class="btn btn-ghost" id="wordsPrint">Print</button>
         </form>
         <div class="demo-error" id="wordsError" role="alert"></div>
         <p class="demo-hint" id="wordsHint">Letters are mapped back to their keypad digit; digits, spaces and ()-. punctuation pass through unchanged, but at least one letter is required. Only ASCII letters (A-Z) are supported — accented or other non-ASCII letters are rejected.</p>
@@ -110,10 +167,26 @@
           <button type="button" class="example-chip" data-value="24BOOKS">24BOOKS</button>
           <button type="button" class="example-chip" data-value="37DREAM">37DREAM</button>
           <button type="button" class="example-chip" data-value="93WORLD">93WORLD</button>
+          <button type="button" class="example-chip" id="wordsSurprise">Surprise me</button>
         </div>
-        <div class="demo-result" id="wordsResult" role="status" aria-live="polite"></div>
+        <div class="recent-block" id="wordsRecentsBlock" hidden>
+          <span class="example-label">Recent (this device):</span>
+          <span id="wordsRecents"></span>
+          <button type="button" class="recent-clear" id="wordsRecentsClear">Clear history</button>
+        </div>
+        <div class="demo-result" id="wordsResult" role="status" aria-live="polite" tabindex="-1"></div>
+        <div class="readiness-check">
+          <p class="readiness-title">Before you use a number like this</p>
+          <ul>
+            <li>Wordify does not reserve, register or check availability for any number.</li>
+            <li>Check availability with your carrier or numbering provider.</li>
+            <li>Check trademark risk and matching domain/social handles yourself.</li>
+          </ul>
+          <p class="readiness-note">This checklist is general information, not legal advice.</p>
+        </div>
       </div>
     </div>
+    <span class="visually-hidden" id="copyStatus" role="status" aria-live="polite"></span>
   </div>
 </section>
 
@@ -146,6 +219,10 @@
       <div class="trie-demo-head">
         <h3>Watch the Trie search for a word</h3>
         <p>The dictionary is stored as a Trie — a tree where every step down spells one more letter. A word is "found" when a search ends exactly on a node marked as a word's end.</p>
+        <div class="trie-controls" id="trieControls">
+          <button type="button" class="btn btn-ghost" id="triePauseBtn" aria-pressed="false">Pause</button>
+          <button type="button" class="btn btn-ghost" id="trieStepBtn">Step</button>
+        </div>
       </div>
       <div class="trie-demo-body" aria-describedby="trieDescription">
         <svg class="trie-svg" viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -175,8 +252,44 @@
         <div class="trie-demo-status">
           <span class="trie-query-label">Searching for</span>
           <span class="trie-query" id="trieQuery">CAR</span>
-          <span class="trie-result" id="trieResult" role="status" aria-live="polite"></span>
+          <span class="trie-result" id="trieResult" role="status" aria-live="polite" tabindex="-1"></span>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">FAQ</div>
+      <h2>Common questions</h2>
+      <p>The rules behind the demo, in plain language.</p>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item reveal">
+        <h3>Why are the first two digits never wordified?</h3>
+        <p>The first two digits are treated as an area/prefix code and always kept as digits — that is why <strong>9878724665</strong> becomes <strong>9878SCHOOL</strong> with <strong>98</strong> untouched. Wordification starts at the third digit.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Why can’t digits after the first two include 0 or 1?</h3>
+        <p>On a phone keypad, letters live only on digits 2–9 (2 → ABC, 7 → PQRS, and so on). Digits 0 and 1 spell no letters, so a 0 or 1 anywhere after the first two digits cannot become part of a word and the number is rejected instead of guessed at.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Why is there a 13-character maximum?</h3>
+        <p>Every digit expands into 3–4 letter combinations, and those multiply fast — a long number would mean millions of possibilities. Capping the cleaned length at 13 keeps answers instant instead of freezing your browser tab.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Why did I get “No wordification found”?</h3>
+        <p>Wordify checks every starting position and only accepts combinations that split entirely into dictionary words. If nothing qualifies, the demo says so — try the “Try last 7 digits” shortcut in the empty state, or change a digit after the first two.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Can I paste a formatted number like (987) 872-4665?</h3>
+        <p>Yes. Spaces and punctuation such as <strong>()-.</strong> are removed before checking, so formatted numbers work as-is. The 3–13 limit applies to the cleaned digits.</p>
+      </div>
+      <div class="faq-item reveal">
+        <h3>Are there limits in the Words → Number panel?</h3>
+        <p>No length cap — conversion is a simple per-character mapping. At least one letter is required, digits and <strong>()-.</strong> punctuation pass through unchanged, and only ASCII letters (A–Z) are supported; accented letters are rejected with an explanation.</p>
       </div>
     </div>
   </div>

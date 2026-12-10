@@ -76,7 +76,7 @@ for (const bad of badInputs) {
 check('letters show digits-only guidance',
   results['numberToWords:abcdefgh'].includes('digits only'), results['numberToWords:abcdefgh']);
 check('0/1-after-prefix message preserved',
-  results['numberToWords:zeroOne'] === 'WordifierError: Digits after the first two cannot contain 0 or 1.',
+  results['numberToWords:zeroOne'] === "WordifierError: Digits after the first two cannot contain 0 or 1. (found '1' at cleaned position 4 of '9871054665')",
   results['numberToWords:zeroOne']);
 for (const bad of ['ab', '80', '8X', 'X']) {
   check('findAllCombinations ' + JSON.stringify(bad) + ' raises WordifierError without iterable leak',

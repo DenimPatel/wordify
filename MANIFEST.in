@@ -1,3 +1,5 @@
+include algorithm/py.typed
+include utils/py.typed
 include data/char_number_correspodence.txt
 include data/google_10000_medium.txt
 include data/words.json

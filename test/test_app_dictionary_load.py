@@ -196,9 +196,10 @@ async function deferredFetchScenario() {
     getEl('wordsResult').innerHTML === '', errState(getEl('wordsError')) + ' ' + getEl('wordsResult').innerHTML);
   getEl('wordsInput').value = 'café';
   if (wordsHandler) await settleWithin(wordsHandler({ preventDefault() {} }), 'deferred café');
-  check('deferred café #76/#69: Unsupported error, no result',
+  check('deferred café #76/#69/#175: Unsupported error, preview chip only, no result',
     getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent.includes('Unsupported') &&
-    getEl('wordsResult').innerHTML === '', errState(getEl('wordsError')));
+    getEl('wordsResult').innerHTML.startsWith('<button') &&
+    getEl('wordsResult').innerHTML.includes('data-ascii-value="cafe"'), errState(getEl('wordsError')) + ' ' + getEl('wordsResult').innerHTML);
   check('deferred: fetch still pending after invalid words submits', !fetchSettled, String(fetchSettled));
   // Valid static conversion renders before the fetch resolves.
   getEl('wordsInput').value = '55PIZZA';

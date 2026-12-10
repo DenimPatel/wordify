@@ -34,6 +34,16 @@ function requireString(value, name) {
   }
 }
 
+// Opt-in presentation control (#189), mirroring Python
+// _validate_output_case: default 'upper' is byte-identical to canonical.
+function checkOutputCase(options) {
+  const outputCase = options && options.outputCase !== undefined ? options.outputCase : 'upper';
+  if (outputCase !== 'upper' && outputCase !== 'lower') {
+    throw new WordifierError("Invalid output_case '" + outputCase + "': expected 'upper' or 'lower'.");
+  }
+  return outputCase;
+}
+
 function findNumberToCharacterMapping(digit) {
   const chars = NUMBER_TO_CHARACTERS[digit];
   // Return a copy (#124): callers must not mutate the shared constant.
@@ -107,20 +117,39 @@ class Wordifier {
   }
 
   _isValidQuery(numberQuery) {
-    if (/[^0-9]/.test(numberQuery)) {
-      throw new WordifierError(DIGITS_ONLY_MESSAGE);
+    // Messages keep historical prefixes and append cleaned value /
+    // offending position (#185), mirroring algorithm/wordifier.py.
+    for (let i = 0; i < numberQuery.length; i++) {
+      const ch = numberQuery[i];
+      if (ch < '0' || ch > '9') {
+        throw new WordifierError(DIGITS_ONLY_MESSAGE +
+          " (found '" + ch + "' at cleaned position " + (i + 1) +
+          " of '" + numberQuery + "')");
+      }
     }
     if (numberQuery.length < 3) {
-      throw new WordifierError('Number must clean to at least 3 characters to wordify.');
+      throw new WordifierError('Number must clean to at least 3 characters to wordify.' +
+        " (cleaned '" + numberQuery + "' has length " + numberQuery.length + ')');
     }
     if (numberQuery.length > MAX_NUMBER_LENGTH) {
-      throw new WordifierError('Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
+      throw new WordifierError('Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.' +
+        " (cleaned '" + numberQuery + "' has length " + numberQuery.length + ')');
     }
-    const rest = numberQuery.slice(2);
-    if (rest.includes('0') || rest.includes('1')) {
-      throw new WordifierError('Digits after the first two cannot contain 0 or 1.');
+    for (let i = 2; i < numberQuery.length; i++) {
+      if (numberQuery[i] === '0' || numberQuery[i] === '1') {
+        throw new WordifierError('Digits after the first two cannot contain 0 or 1.' +
+          " (found '" + numberQuery[i] + "' at cleaned position " + (i + 1) +
+          " of '" + numberQuery + "')");
+      }
     }
     return true;
+  }
+
+  // Blocklist removal (#188), mirroring Python
+  // Wordifier.remove_single_word_from_dictionary: returns true when
+  // the word was present (now excluded from search), false if absent.
+  removeSingleWordFromDictionary(word) {
+    return this.trie.remove(word);
   }
 
   checkWordsAgainstDictionary(allCombinations) {
@@ -133,8 +162,9 @@ class Wordifier {
     return foundWords;
   }
 
-  allWordifications(number) {
+  allWordifications(number, options) {
     requireString(number, 'number');
+    const outputCase = checkOutputCase(options);
     const query = removeNonAlphaNumeric(number);
     this._isValidQuery(query);
     const result = [];
@@ -143,14 +173,16 @@ class Wordifier {
       const allCombinations = findAllCombinations(queryToCombinations);
       const words = this.checkWordsAgainstDictionary(allCombinations);
       for (const word of words) {
-        result.push(query.slice(0, i) + word + query.slice(i + word.length));
+        const ans = query.slice(0, i) + word + query.slice(i + word.length);
+        result.push(outputCase === 'lower' ? ans.toLowerCase() : ans);
       }
     }
     return result;
   }
 
-  numberToWords(number) {
+  numberToWords(number, options) {
     requireString(number, 'number');
+    const outputCase = checkOutputCase(options);
     const query = removeNonAlphaNumeric(number);
     this._isValidQuery(query);
     let result = '';
@@ -167,14 +199,94 @@ class Wordifier {
         }
       }
     }
-    return result;
+    return outputCase === 'lower' ? result.toLowerCase() : result;
   }
 
-  static wordsToNumber(queryString) {
+  // Opt-in ranked results (#180), mirroring Python
+  // ranked_wordifications: dedupe (first occurrence), filter by
+  // minimum matched-word length, stable sort by matched length desc
+  // (generation-order tiebreak), then limit. Defaults unchanged.
+  rankedWordifications(number, options) {
+    requireString(number, 'number');
+    const opts = options || {};
+    const limit = opts.limit !== undefined ? opts.limit : null;
+    const minWordLength = opts.minWordLength !== undefined ? opts.minWordLength : 1;
+    if (limit !== null) {
+      if (typeof limit !== 'number' || !Number.isInteger(limit)) {
+        throw new WordifierError('limit must be an integer or None.');
+      }
+      if (limit < 1) {
+        throw new WordifierError('limit must be a positive integer or None.');
+      }
+    }
+    if (typeof minWordLength !== 'number' || !Number.isInteger(minWordLength)) {
+      throw new WordifierError('min_word_length must be an integer.');
+    }
+    if (minWordLength < 1) {
+      throw new WordifierError('min_word_length must be a positive integer.');
+    }
+    const unique = [...new Set(this.allWordifications(number))];
+    const matchedLength = (ans) => {
+      const m = /[A-Za-z]+/.exec(ans);
+      return m ? m[0].length : 0;
+    };
+    const ranked = unique.filter(ans => matchedLength(ans) >= minWordLength);
+    ranked.sort((a, b) => matchedLength(b) - matchedLength(a));
+    return limit !== null ? ranked.slice(0, limit) : ranked;
+  }
+
+  // Explain the best wordification (#183), mirroring Python
+  // explain_wordification: null when no match; otherwise prefix /
+  // word / segments (longest-first) / suffix / matchedLength /
+  // result for the numberToWords winner (later-tie-wins).
+  explainWordification(number) {
+    requireString(number, 'number');
+    const query = removeNonAlphaNumeric(number);
+    this._isValidQuery(query);
+    let result = '';
+    let resultWord = '';
+    let resultStart = 2;
+    let lastWord = '';
+    for (let i = 2; i < query.length; i++) {
+      const queryToCombinations = query.slice(i);
+      const allCombinations = findAllCombinations(queryToCombinations);
+      const words = this.checkWordsAgainstDictionary(allCombinations);
+      for (const word of words) {
+        const ans = query.slice(0, i) + word + query.slice(i + word.length);
+        if (word.length >= lastWord.length) {
+          result = ans;
+          resultWord = word;
+          resultStart = i;
+          lastWord = word;
+        }
+      }
+    }
+    if (!result) {
+      return null;
+    }
+    const segments = this.trie.segmentWords(resultWord.toLowerCase()) || [resultWord.toLowerCase()];
+    return {
+      input: number,
+      cleaned: query,
+      prefix: query.slice(0, resultStart),
+      word: resultWord,
+      segments,
+      suffix: query.slice(resultStart + resultWord.length),
+      matchedLength: resultWord.length,
+      result,
+    };
+  }
+
+  static wordsToNumber(queryString, options) {
     requireString(queryString, 'queryString');
+    const digitsOnly = options && options.digitsOnly !== undefined ? options.digitsOnly : false;
+    if (typeof digitsOnly !== 'boolean') {
+      throw new WordifierError('digits_only must be a boolean.');
+    }
     if (!queryString) {
       throw new WordifierError('Cannot convert an empty string to a number.');
     }
-    return stringToNumber(queryString);
+    const result = stringToNumber(queryString);
+    return digitsOnly ? result.replace(/[^0-9]/g, '') : result;
   }
 }

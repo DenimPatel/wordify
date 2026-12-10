@@ -69,8 +69,30 @@ def _inside(tag_attrs, wanted_tag):
     return any(t == wanted_tag for t, _ in tag_attrs)
 
 
+def _strip_print_blocks(css):
+    """Remove @media print blocks (#192): print-only rules never apply
+    on screen; test_app_print.py asserts them separately."""
+    out, pos = [], 0
+    while True:
+        m = re.search(r"@media\s+print\s*\{", css[pos:])
+        if not m:
+            out.append(css[pos:])
+            break
+        out.append(css[pos:pos + m.start()])
+        depth, i = 1, pos + m.end()
+        while i < len(css) and depth:
+            if css[i] == "{":
+                depth += 1
+            elif css[i] == "}":
+                depth -= 1
+            i += 1
+        pos = i
+    return "".join(out)
+
+
 def _rules(css):
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = _strip_print_blocks(css)
     return [
         ([s.strip() for s in m.group(1).split(",")], m.group(2))
         for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css)

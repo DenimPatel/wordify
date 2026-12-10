@@ -178,15 +178,26 @@ def _static_sink_checks():
     """
     src = (ROOT / "assets/js/app.js").read_text(encoding="utf-8")
     failures = []
-    for needle in ("escapeHtml(best)", "escapeHtml(w)", "escapeHtml(number)"):
+    for needle in ("escapeHtml(best)", "escapeHtml(d.w)",
+                   "escapeHtml(digitsOnly)", "escapeHtml(displayNumber)",
+                   "escapeHtml(telDigits)", "escapeHtml(candidate)",
+                   "escapeHtml(preview.stripped)", "escapeHtml(preview.converted)",
+                   "escapeHtml(value)", "escapeHtml(v)", "escapeHtml(e.v)", "escapeHtml(e.q)",
+                   "escapeHtml(line)", "escapeHtml(msg)"):
         if needle not in src:
             failures.append("missing %s in app.js" % needle)
-    for raw in ("${best}", "${w}", "${number}"):
+    for raw in ("${best}", "${w}", "${d.w}", "${number}", "${digitsOnly}", "${displayNumber}"):
         if raw in src:
             failures.append("unescaped %s interpolation in app.js" % raw)
     count = src.count("${escapeHtml(")
-    if count != 3:
-        failures.append("expected 3 escapeHtml( sink interpolations, found %d" % count)
+    # 12 template sinks: best (text + copy data/aria #129 + transfer
+    # value #161 + compare pin #201 = 5); chip copy data/aria (#153)
+    # + compare pin data/aria (#201) = 4; words copy data/aria over
+    # digitsOnly (#166) + transfer value (#161) = 3. Chip highlighted
+    # text (#164 slices) and compare-card text (#201) are additional
+    # escapeHtml(...) concatenations pinned by needles above.
+    if count != 12:
+        failures.append("expected 12 escapeHtml( sink interpolations, found %d" % count)
     return failures
 
 

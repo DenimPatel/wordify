@@ -233,4 +233,136 @@ assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
   assert.strictEqual(helloTrie.searchMultiWords('helloworldx'), false);
 }
 
+// #188: word removal/blocklist. Fresh tries only (shared fixture trie
+// above stays untouched). Mirrors test/test_word_removal.py exactly:
+// remove present/absent/prefix, segmentation reflects removal, and
+// removing 'school' changes the canonical best match to STRAIN.
+{
+  const rmTrie = new Trie();
+  for (const word of ['car', 'card', 'cat', 'dog']) rmTrie.insert(word);
+  assert.strictEqual(rmTrie.remove('car'), true);
+  assert.strictEqual(rmTrie.search('car'), false);
+  assert.strictEqual(rmTrie.search('card'), true);
+  assert.strictEqual(rmTrie.searchMultiWords('card'), true);
+  assert.strictEqual(rmTrie.searchMultiWords('car'), false);
+  assert.strictEqual(rmTrie.remove('car'), false);
+  assert.strictEqual(rmTrie.remove('ca'), false);
+  assert.strictEqual(rmTrie.search('card'), true);
+  assert.strictEqual(rmTrie.remove('dog'), true);
+  assert.strictEqual(rmTrie.remove('cat'), true);
+  rmTrie.insert('car');
+  assert.strictEqual(rmTrie.search('car'), true);
+  assert.throws(() => rmTrie.remove(''), /Cannot remove an empty string/);
+  assert.throws(() => rmTrie.remove('ab`'), /Invalid character/);
+  assert.throws(() => rmTrie.remove(5), /Trie\.remove key must be a string/);
+
+  const schoolTrie = new Trie();
+  for (const word of words) schoolTrie.insert(word);
+  const schoolWordifier = new Wordifier(schoolTrie);
+  assert.strictEqual(schoolWordifier.numberToWords('9878724665'), '9878SCHOOL');
+  assert.strictEqual(schoolWordifier.removeSingleWordFromDictionary('school'), true);
+  assert.strictEqual(schoolWordifier.numberToWords('9878724665'), '98STRAIN65');
+  assert.strictEqual(schoolWordifier.removeSingleWordFromDictionary('school'), false);
+}
+
+// #189: opt-in output presentation controls. Mirrors
+// test/test_output_controls.py: defaults byte-identical, lower case,
+// digits-only conversion, identical rejection messages.
+{
+  assert.strictEqual(wordifier.numberToWords('9878724665'), '9878SCHOOL');
+  assert.strictEqual(wordifier.numberToWords('9878724665', { outputCase: 'upper' }), '9878SCHOOL');
+  assert.strictEqual(wordifier.numberToWords('9878724665', { outputCase: 'lower' }), '9878school');
+  assert.deepStrictEqual(fromVm(wordifier.allWordifications('9878724665', { outputCase: 'lower' })),
+    ['98strain65', '987train65', '9878school']);
+  assert.strictEqual(wordifier.numberToWords('2222222', { outputCase: 'lower' }), '');
+  expectWordifierError('outputCase mixed', () =>
+    wordifier.numberToWords('9878724665', { outputCase: 'mixed' }),
+    /Invalid output_case 'mixed': expected 'upper' or 'lower'\./);
+  expectWordifierError('allWordifications outputCase mixed', () =>
+    wordifier.allWordifications('9878724665', { outputCase: 'mixed' }),
+    /Invalid output_case 'mixed'/);
+  assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT'), '18-7877678');
+  assert.strictEqual(Wordifier.wordsToNumber('18-SUPPORT', { digitsOnly: true }), '187877678');
+  assert.strictEqual(Wordifier.wordsToNumber('9878SCHOOL', { digitsOnly: true }), '9878724665');
+  expectWordifierError('digitsOnly non-boolean', () =>
+    Wordifier.wordsToNumber('55PIZZA', { digitsOnly: 'yes' }),
+    /digits_only must be a boolean\./);
+}
+
+// #185: enriched validation messages (historical prefixes preserved,
+// cleaned value / offending position appended). Mirrors
+// test/test_clearer_errors.py (Python prefixes for length/0-1 are
+// textually identical; the digits-only prefix is port-specific).
+{
+  expectWordifierError('short cleaned detail', () =>
+    wordifier.numberToWords('98'), /at least 3 characters.*\(cleaned '98' has length 2\)/);
+  expectWordifierError('long cleaned detail', () =>
+    wordifier.numberToWords('98787246651234'), /at most 13 characters.*has length 14/);
+  expectWordifierError('0/1 position detail', () =>
+    wordifier.numberToWords('9871054665'),
+    /cannot contain 0 or 1\..*\(found '1' at cleaned position 4 of '9871054665'\)/);
+  expectWordifierError('non-digit position detail', () =>
+    wordifier.numberToWords('98a72'),
+    /digits only.*\(found 'a' at cleaned position 3 of '98a72'\)/);
+}
+
+// #180: opt-in ranked results. Mirrors test/test_ranked_wordifications.py:
+// stable length-desc order (STRAIN before SCHOOL on the tie), limit +
+// minimum-length filtering, identical validation messages.
+{
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665')),
+    ['98STRAIN65', '9878SCHOOL', '987TRAIN65']);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665', { limit: 2 })),
+    ['98STRAIN65', '9878SCHOOL']);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665', { minWordLength: 6 })),
+    ['98STRAIN65', '9878SCHOOL']);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('9878724665', { minWordLength: 7 })), []);
+  assert.deepStrictEqual(fromVm(wordifier.rankedWordifications('2222222')), []);
+  assert.strictEqual(wordifier.numberToWords('9878724665'), '9878SCHOOL');
+  expectWordifierError('ranked limit type', () =>
+    wordifier.rankedWordifications('9878724665', { limit: '2' }), /limit must be an integer or None\./);
+  expectWordifierError('ranked limit positive', () =>
+    wordifier.rankedWordifications('9878724665', { limit: 0 }), /limit must be a positive integer or None\./);
+  expectWordifierError('ranked min length type', () =>
+    wordifier.rankedWordifications('9878724665', { minWordLength: 1.5 }), /min_word_length must be an integer\./);
+  expectWordifierError('ranked min length positive', () =>
+    wordifier.rankedWordifications('9878724665', { minWordLength: 0 }), /min_word_length must be a positive integer\./);
+}
+
+// #183: explainable metadata. Mirrors test/test_explain_wordification.py:
+// canonical tie winner, multi-word segmentation, formatted input,
+// no-match null, identical validation. (JS key is matchedLength.)
+{
+  const explained = wordifier.explainWordification('9878724665');
+  assert.strictEqual(explained.input, '9878724665');
+  assert.strictEqual(explained.cleaned, '9878724665');
+  assert.strictEqual(explained.prefix, '9878');
+  assert.strictEqual(explained.word, 'SCHOOL');
+  assert.deepStrictEqual([...explained.segments], ['school']);
+  assert.strictEqual(explained.suffix, '');
+  assert.strictEqual(explained.matchedLength, 6);
+  assert.strictEqual(explained.result, '9878SCHOOL');
+
+  const multi = wordifier.explainWordification('9887246724665');
+  assert.strictEqual(multi.prefix, '98');
+  assert.strictEqual(multi.word, 'TRAINSCHOOL');
+  assert.deepStrictEqual([...multi.segments], ['train', 'school']);
+  assert.strictEqual(multi.matchedLength, 11);
+  assert.strictEqual(multi.result, '98TRAINSCHOOL');
+
+  const formatted = wordifier.explainWordification('(987) 872-4665');
+  assert.strictEqual(formatted.input, '(987) 872-4665');
+  assert.strictEqual(formatted.cleaned, '9878724665');
+  assert.strictEqual(formatted.result, '9878SCHOOL');
+  assert.strictEqual(wordifier.explainWordification('2222222'), null);
+  expectWordifierError('explain validation', () =>
+    wordifier.explainWordification('5550100'), /cannot contain 0 or 1/);
+
+  const segTrie = new Trie();
+  for (const word of ['a', 'ab', 'bc', 'c']) segTrie.insert(word);
+  assert.deepStrictEqual([...segTrie.segmentWords('abc')], ['ab', 'c']);
+  assert.strictEqual(segTrie.segmentWords('abcd'), null);
+  assert.strictEqual(segTrie.segmentWords(''), null);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);

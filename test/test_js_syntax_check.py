@@ -20,6 +20,7 @@ JS_FILES = [
     "assets/js/app.js",
     "assets/js/trie.js",
     "assets/js/wordifier.js",
+    "sw.js",
 ]
 
 

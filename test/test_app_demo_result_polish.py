@@ -96,7 +96,37 @@ function makeContext() {
 const failures = [];
 function check(name, cond, detail) { if (!cond) failures.push(name + ' -- ' + detail); }
 function occurrences(html, needle) { return html.split(needle).length - 1; }
-function chips(html) { return [...html.matchAll(/<span class="chip">([^<]+)<\/span>/g)].map(m => m[1]); }
+// Visible-text occurrences (>TEXT<): the transfer button's data-value
+// payload (#161) legitimately repeats the best value as an attribute;
+// the #80 contract is that the best renders as content exactly once
+// (a leaked All chip would still count here and fail).
+function visibleOccurrences(html, needle) { return html.split('>' + needle + '<').length - 1; }
+function chips(html) {
+  // Nesting-aware extraction (#164 highlight spans inside chips):
+  // walk span opens/closes from each chip opening, strip inner tags.
+  const out = [];
+  let i = 0;
+  while (true) {
+    const start = html.indexOf('<span class="chip"', i);
+    if (start < 0) break;
+    const openEnd = html.indexOf('>', start);
+    let depth = 1;
+    let j = openEnd + 1;
+    while (j < html.length && depth > 0) {
+      const nextOpen = html.indexOf('<span', j);
+      const nextClose = html.indexOf('</span>', j);
+      if (nextClose < 0) break;
+      if (nextOpen !== -1 && nextOpen < nextClose) { depth++; j = nextOpen + 5; }
+      else {
+        depth--;
+        if (depth === 0) { out.push(html.slice(openEnd + 1, nextClose).replace(/<[^>]+>/g, '')); j = nextClose + 7; break; }
+        j = nextClose + 7;
+      }
+    }
+    i = j;
+  }
+  return out;
+}
 function allCount(html) {
   const m = html.match(/All wordifications \((\d+)\)/);
   return m ? Number(m[1]) : null;
@@ -125,7 +155,7 @@ async function submit(getEl, formId, inputId, value) {
   let html = numberResult.innerHTML;
   const bestMatch = (html.match(/<div class="best-match">([^<]+)<\/div>/) || [])[1] || '';
   check('default: best match is 9878SCHOOL', bestMatch === '9878SCHOOL', html);
-  check('default: best appears exactly once', occurrences(html, '9878SCHOOL') === 1, html);
+  check('default: best appears exactly once', visibleOccurrences(html, '9878SCHOOL') === 1, html);
   check('default: best excluded from All chips', !chips(html).includes('9878SCHOOL'), html);
   check('default: All count equals chip count',
     allCount(html) !== null && allCount(html) === chips(html).length,
@@ -139,7 +169,7 @@ async function submit(getEl, formId, inputId, value) {
   // All count that disagrees with the chips).
   await submit(getEl, 'numberForm', 'numberInput', '5574992');
   html = numberResult.innerHTML;
-  check('single: best appears exactly once', occurrences(html, '55PIZZA') === 1, html);
+  check('single: best appears exactly once', visibleOccurrences(html, '55PIZZA') === 1, html);
   check('single: no All chips', chips(html).length === 0, html);
   check('single: All count (if shown) equals chip count',
     allCount(html) === null || allCount(html) === chips(html).length,

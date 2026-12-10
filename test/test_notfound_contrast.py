@@ -17,7 +17,10 @@ OLD_NOTFOUND_FG = "#B3432B"
 
 
 def _rule(css, selector):
-    match = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    # Anchor at line start so ancestor-scoped overrides (e.g. the
+    # html[data-contrast="high"] rules from #202) are not mistaken
+    # for the base rule this AA pin guards.
+    match = re.search(r"(?m)^" + re.escape(selector) + r"\s*\{([^}]*)\}", css)
     assert match, f"no rule for {selector} in style.css"
     return match.group(1)
 
