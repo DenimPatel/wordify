@@ -306,7 +306,8 @@ function renderNumberResults(focusAfter) {
   let html = '<span class="visually-hidden">' + lastNumberSearch.total + ' ' +
     (lastNumberSearch.total === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
   if (best) {
-    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
+    const isFavorite = loadStoredList(FAVORITES_KEY).includes(lastNumberSearch.query);
+    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button>`;
   }
   if (others.length > 0) {
     html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
@@ -646,6 +647,58 @@ wireClearHistory('numberRecentsClear', RECENTS_NUMBER_KEY);
 wireClearHistory('wordsRecentsClear', RECENTS_WORDS_KEY);
 renderRecents();
 
+// Favorites (#163, builds on recents storage): starred best matches
+// persist separately from recents — clearing recents never touches
+// favorites. Toggle lives beside the best match; the list re-runs
+// the pinned number on activation.
+const FAVORITES_KEY = 'wordify.favorites.number.v1';
+function renderFavorites() {
+  const listEl = document.getElementById('numberFavorites');
+  const block = document.getElementById('numberFavoritesBlock');
+  if (!listEl) return;
+  const favorites = loadStoredList(FAVORITES_KEY);
+  listEl.innerHTML = favorites.map(v =>
+    '<button type="button" class="example-chip recent-chip" data-favorite-run="' + escapeHtml(v) + '">' + escapeHtml(v) + '</button>' +
+    '<button type="button" class="recent-remove" data-favorite-remove="' + escapeHtml(v) + '" aria-label="Remove ' + escapeHtml(v) + ' from favorites">×</button>').join('');
+  if (block) block.hidden = favorites.length === 0;
+}
+function toggleFavorite() {
+  if (!lastNumberSearch) {
+    announceCopyStatus('Run a search first.');
+    return;
+  }
+  const query = lastNumberSearch.query;
+  const favorites = loadStoredList(FAVORITES_KEY);
+  const isFavorite = favorites.includes(query);
+  saveStoredList(FAVORITES_KEY, isFavorite ? favorites.filter(v => v !== query) : [query, ...favorites]);
+  renderFavorites();
+  renderNumberResults(false);
+  const btn = document.getElementById('favoriteToggle');
+  if (btn && typeof btn.focus === 'function') btn.focus();
+  announceCopyStatus(isFavorite ? 'Removed ' + query + ' from favorites.' : 'Added ' + query + ' to favorites.');
+}
+function wireFavoritesList() {
+  const listEl = document.getElementById('numberFavorites');
+  if (!listEl) return;
+  listEl.addEventListener('click', (e) => {
+    const target = e && e.target;
+    if (!target) return;
+    const runBtn = storedListButton(target, 'favoriteRun', '[data-favorite-run]');
+    if (runBtn) {
+      runDemoValue(numberInput, numberForm, runBtn.dataset.favoriteRun);
+      return;
+    }
+    const removeBtn = storedListButton(target, 'favoriteRemove', '[data-favorite-remove]');
+    if (removeBtn) {
+      saveStoredList(FAVORITES_KEY, loadStoredList(FAVORITES_KEY).filter(v => v !== removeBtn.dataset.favoriteRemove));
+      renderFavorites();
+      renderNumberResults(false);
+    }
+  });
+}
+wireFavoritesList();
+renderFavorites();
+
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
 function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
@@ -785,9 +838,13 @@ function handleResultCopyClick(e) {
     }
     return;
   }
+  // Favorite toggle on the best match (#163).
+  if (target.dataset && typeof target.dataset.favoriteToggle === 'string') {
+    toggleFavorite();
+    return;
+  }
   // Full-set export actions (#172).
-  if (target.dataset && typeof target.dataset.export === 'string') {
-    if (target.dataset.export === 'copy-all') copyAllResults();
+  if (target.dataset && typeof target.dataset.export === 'string') {    if (target.dataset.export === 'copy-all') copyAllResults();
     else if (target.dataset.export === 'download') downloadNumberResults();
     else if (target.dataset.export === 'share') shareNumberResults();
     return;

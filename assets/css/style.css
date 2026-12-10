@@ -232,6 +232,7 @@ nav.links a:hover::after{width:100%;}
   font-weight:700;font-size:13px;color:var(--muted);text-decoration:underline;
 }
 .recent-clear:hover{color:#B3432B;}
+.favorite-btn[aria-pressed="true"]{background:var(--accent-tint);border-color:var(--accent);}
 .dictionary-retry{margin-top:12px;}
 .dictionary-retry[hidden]{display:none;}
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}
