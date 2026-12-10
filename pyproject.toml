@@ -18,6 +18,9 @@ dev = [
     "pytest-cov==7.1.0",
 ]
 
+[project.scripts]
+wordify = "algorithm.cli:main"
+
 [tool.ruff]
 # 88 matches the longest current lines in algorithm/+utils/ (#103);
 # E501 is selected below so this is load-bearing, while E3 blank-line

@@ -117,18 +117,30 @@ class Wordifier {
   }
 
   _isValidQuery(numberQuery) {
-    if (/[^0-9]/.test(numberQuery)) {
-      throw new WordifierError(DIGITS_ONLY_MESSAGE);
+    // Messages keep historical prefixes and append cleaned value /
+    // offending position (#185), mirroring algorithm/wordifier.py.
+    for (let i = 0; i < numberQuery.length; i++) {
+      const ch = numberQuery[i];
+      if (ch < '0' || ch > '9') {
+        throw new WordifierError(DIGITS_ONLY_MESSAGE +
+          " (found '" + ch + "' at cleaned position " + (i + 1) +
+          " of '" + numberQuery + "')");
+      }
     }
     if (numberQuery.length < 3) {
-      throw new WordifierError('Number must clean to at least 3 characters to wordify.');
+      throw new WordifierError('Number must clean to at least 3 characters to wordify.' +
+        " (cleaned '" + numberQuery + "' has length " + numberQuery.length + ')');
     }
     if (numberQuery.length > MAX_NUMBER_LENGTH) {
-      throw new WordifierError('Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
+      throw new WordifierError('Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.' +
+        " (cleaned '" + numberQuery + "' has length " + numberQuery.length + ')');
     }
-    const rest = numberQuery.slice(2);
-    if (rest.includes('0') || rest.includes('1')) {
-      throw new WordifierError('Digits after the first two cannot contain 0 or 1.');
+    for (let i = 2; i < numberQuery.length; i++) {
+      if (numberQuery[i] === '0' || numberQuery[i] === '1') {
+        throw new WordifierError('Digits after the first two cannot contain 0 or 1.' +
+          " (found '" + numberQuery[i] + "' at cleaned position " + (i + 1) +
+          " of '" + numberQuery + "')");
+      }
     }
     return true;
   }

@@ -13,6 +13,27 @@
   --maxw: 1080px;
   --shadow: 0 1px 2px rgba(28,28,26,0.04), 0 8px 24px rgba(28,28,26,0.05);
 }
+/* High contrast (#202): token set exceeding AA (all text pairs >= 7:1,
+   pinned by test_high_contrast.py). Independent of the light/dark
+   theme tokens; forced-colors mode (#148) still wins at UA level. */
+html[data-contrast="high"]{
+  --bg:#FFFFFF;
+  --bg-alt:#F2F2F2;
+  --surface:#FFFFFF;
+  --line:#595959;
+  --ink:#000000;
+  --ink-soft:#141414;
+  --muted:#2E2E2E;
+  --accent:#0A4A36;
+  --accent-ink:#04211A;
+  --accent-tint:#CFE8DD;
+  --shadow:none;
+}
+html[data-contrast="high"] ::placeholder{color:#2E2E2E;opacity:1;}
+html[data-contrast="high"] .trie-result.notfound{background:#F8DCD4;color:#7C2A17;}
+html[data-contrast="high"] .trie-node.notfound circle{stroke:#7C2A17;}
+html[data-contrast="high"] .trie-node.notfound text{fill:#7C2A17;}
+.contrast-toggle{padding:10px 12px;}
 *{box-sizing:border-box;}
 html{scroll-behavior:smooth;}
 body{
@@ -238,6 +259,19 @@ nav.links a:hover::after{width:100%;}
 .batch-list{margin:0;padding-left:22px;}
 .batch-list li{margin:4px 0;}
 .batch-error{color:#B3432B;font-weight:600;}
+.word-check-form{margin-top:26px;}
+.compare-tray{margin-top:18px;}
+.compare-title{font-weight:700;margin:0 0 10px;}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.compare-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;min-width:0;}
+.compare-card p{margin:4px 0;}
+.compare-meta{color:var(--muted);font-size:13px;}
+.compare-card .copy-btn{margin-left:0;margin-right:8px;margin-top:8px;}
+@media (max-width:560px){.compare-grid{grid-template-columns:1fr;}}
+.readiness-check{margin-top:18px;background:var(--bg-alt);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;}
+.readiness-title{font-weight:700;margin:0 0 8px;}
+.readiness-check ul{margin:0;padding-left:20px;color:var(--ink-soft);font-size:14px;}
+.readiness-note{margin:10px 0 0;font-size:13px;color:var(--muted);}
 .dictionary-retry{margin-top:12px;}
 .dictionary-retry[hidden]{display:none;}
 .demo-hint{color:var(--muted);font-size:13.5px;margin-top:14px;}
@@ -377,7 +411,7 @@ footer{padding:36px 0;}
    print field values) and results — no chrome, animation or chips. */
 @media print{
   body{background:#fff;}
-  header,footer,.hero,#how,#faq,#contact,.demo-tabs,.example-chips,.recent-block,.skip-link,.trie-demo,.copy-btn,.export-row,.show-more-btn,.dictionary-retry,.demo-error,.batch-block textarea,.batch-block button{min-height:0;display:none !important;}
+  header,footer,.hero,#how,#faq,#contact,.demo-tabs,.example-chips,.recent-block,.compare-tray,.skip-link,.trie-demo,.copy-btn,.export-row,.show-more-btn,.dictionary-retry,.demo-error,.batch-block textarea,.batch-block button{min-height:0;display:none !important;}
   .demo-panel{display:none;}
   .demo-panel.active{display:block;}
   .demo-card{box-shadow:none;border:none;padding:0;}

@@ -30,6 +30,7 @@
       <a href="#how">How it works</a>
     </nav>
     <div style="display:flex;align-items:center;gap:14px;">
+      <button type="button" class="btn btn-ghost contrast-toggle" id="contrastToggle" aria-pressed="false" aria-label="Toggle high contrast">Contrast</button>
       <a href="#demo" class="nav-cta">Try it</a>
       <button class="menu-btn" id="menuBtn" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
     </div>
@@ -62,6 +63,8 @@
       <h2>Try it yourself</h2>
       <p>Runs entirely in your browser — no server, no data leaves your device. Pick a mode below. Questions about the rules? See the <a href="#faq">FAQ</a>.</p>
       <button type="button" class="btn btn-ghost" id="textSizeToggle" aria-pressed="false">Large text</button>
+      <button type="button" class="btn btn-ghost" id="copyLinkBtn">Copy link</button>
+      <p class="demo-hint">Keyboard shortcuts: Alt+1 focuses the phone number field, Alt+2 focuses the words field, Esc returns focus to the panel tab.</p>
     </div>
 
     <div class="demo-tabs reveal" role="tablist" aria-label="Demo mode">
@@ -104,13 +107,35 @@
           <span class="example-label">Favorites:</span>
           <span id="numberFavorites"></span>
         </div>
+        <div class="compare-tray" id="compareTray" hidden>
+          <p class="compare-title">Compare finalists</p>
+          <div class="compare-grid" id="compareGrid"></div>
+          <p class="demo-result-empty" id="compareNotice" role="status"></p>
+        </div>
         <div class="demo-result" id="numberResult" role="status" aria-live="polite" tabindex="-1"></div>
+        <div class="readiness-check">
+          <p class="readiness-title">Before you use a number like this</p>
+          <ul>
+            <li>Wordify does not reserve, register or check availability for any number.</li>
+            <li>Check availability with your carrier or numbering provider.</li>
+            <li>Check trademark risk and matching domain/social handles yourself.</li>
+          </ul>
+          <p class="readiness-note">This checklist is general information, not legal advice.</p>
+        </div>
         <div class="batch-block">
           <label class="demo-label" for="batchInput">Batch check — one number per line</label>
           <textarea class="demo-input batch-input" id="batchInput" rows="4" placeholder="9878724665" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
           <button type="button" class="btn btn-ghost" id="batchRun">Wordify all</button>
           <div class="demo-result" id="batchResult" role="status" aria-live="polite"></div>
         </div>
+        <form class="word-check-form" id="wordCheckForm">
+          <label class="demo-label" for="wordCheckInput">Is a word in the built-in dictionary?</label>
+          <div class="demo-form">
+            <input type="text" class="demo-input" id="wordCheckInput" placeholder="e.g. school" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+            <button type="submit" class="btn btn-ghost">Check word</button>
+          </div>
+          <div class="demo-result" id="wordCheckResult" role="status" aria-live="polite"></div>
+        </form>
       </div>
     </div>
 
@@ -141,6 +166,15 @@
           <button type="button" class="recent-clear" id="wordsRecentsClear">Clear history</button>
         </div>
         <div class="demo-result" id="wordsResult" role="status" aria-live="polite" tabindex="-1"></div>
+        <div class="readiness-check">
+          <p class="readiness-title">Before you use a number like this</p>
+          <ul>
+            <li>Wordify does not reserve, register or check availability for any number.</li>
+            <li>Check availability with your carrier or numbering provider.</li>
+            <li>Check trademark risk and matching domain/social handles yourself.</li>
+          </ul>
+          <p class="readiness-note">This checklist is general information, not legal advice.</p>
+        </div>
       </div>
     </div>
     <span class="visually-hidden" id="copyStatus" role="status" aria-live="polite"></span>

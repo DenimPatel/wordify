@@ -105,6 +105,27 @@ All wordification for Number:  9878724665
 ['98STRAIN65', '987TRAIN65', '9878SCHOOL'] 
 ```
 
+From the shell (after `pip install .`), the `wordify` console script
+runs the same conversions without writing a Python file:
+
+```bash
+wordify 9878724665          # 9878SCHOOL
+wordify 9878724665 --all    # every wordification, one per line
+wordify --words 55PIZZA     # 5574992
+wordify 9878724665 --dictionary mywords.txt   # custom txt dictionary
+printf '9878724665\n5574992\n' | wordify --stdin          # batch, one result per line
+printf '55PIZZA\n' | wordify --stdin --words              # batch words mode
+wordify 9878724665 --json   # {"input": "9878724665", "result": "9878SCHOOL"}
+```
+
+Exit codes: `0` success (a valid number with no match prints nothing
+and exits 0; in `--stdin` text mode it prints an empty line so output
+lines stay aligned), `1` runtime error (friendly `error: ...` on
+stderr, no traceback; in batch mode remaining lines still process),
+`2` usage error. With `--stdin --json`, output is a JSON array with
+one `{"input", "result"}` (or `"results"` with `--all`) object per
+non-blank line, or `{"input", "error"}` for a failed line.
+
 ### Input behaviour at a glance
 
 | Input | `number_to_words` / `all_wordifications` | `words_to_number` |
@@ -130,6 +151,7 @@ dictionary loads 5459 unique words.
 - For `number_to_words` / `all_wordifications`, after punctuation is removed, the cleaned number must be 3 to 13 digits long (`MAX_NUMBER_LENGTH = 13` in `algorithm/wordifier.py` is the enforced maximum). Inputs cleaning to fewer than 3 or more than 13 characters, or containing non-digit characters, raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1 (such inputs raise `ValueError`).
 - Dictionary deduplicates words: `len(Dictionary)` counts each unique word once, so duplicate `add_single_word` calls or duplicate loader lines do not increase the count. The bundled dictionary has no duplicates and loads as 5459 unique words; duplicate words never produce duplicate wordification results.
+- Wordify only converts numbers and words; it does not reserve, register, or check availability of phone numbers, trademarks, domains, or handles. Check availability and rights with your carrier/provider and qualified advisors before use — the demo checklist is general information, not legal advice.
 
 ## Contributing
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.

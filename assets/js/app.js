@@ -59,6 +59,12 @@ function activateDemoTab(tab) {
     if (selected) { if (panel.removeAttribute) panel.removeAttribute('hidden'); }
     else if (panel.setAttribute) panel.setAttribute('hidden', '');
   });
+  // Share-state sync (#157): mode follows the active tab. Guarded
+  // because the initial activation runs before shareState exists.
+  try {
+    shareState.mode = tab.dataset.target === 'panel-words' ? 'words' : 'number';
+    updateShareUrl();
+  } catch (_) { /* shareState not yet initialized on first activation */ }
 }
 demoTabs.forEach((tab, index) => {
   tab.addEventListener('click', () => activateDemoTab(tab));
@@ -79,6 +85,7 @@ if (initialDemoTab) activateDemoTab(initialDemoTab);
 
 // wordifier setup
 let wordifier = null;
+let dictionaryTrie = null;
 // Over file://, fetch('data/words.json') always fails (CORS) and refreshing
 // can never help (#78): skip the fetch and tell the user to serve over http.
 const isFileProtocol = !!(window.location && window.location.protocol === 'file:');
@@ -120,6 +127,7 @@ function loadDictionary() {
       const trie = new Trie();
       words.forEach(word => trie.insert(word));
       wordifier = new Wordifier(trie);
+      dictionaryTrie = trie;
       // Loaded-count trust signal (#194): derived from the payload
       // (unique words), never hard-coded, so it cannot drift.
       const dictionaryStatus = document.getElementById('dictionaryStatus');
@@ -146,6 +154,7 @@ const dictionaryRetryBtn = document.getElementById('dictionaryRetry');
 if (dictionaryRetryBtn) {
   dictionaryRetryBtn.addEventListener('click', () => {
     wordifier = null;
+    dictionaryTrie = null;
     dictionaryReady = loadDictionary();
   });
 }
@@ -307,12 +316,12 @@ function renderNumberResults(focusAfter) {
     (lastNumberSearch.total === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
   if (best) {
     const isFavorite = loadStoredList(FAVORITES_KEY).includes(lastNumberSearch.query);
-    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button>`;
+    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(best)}" aria-label="Copy ${escapeHtml(best)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(best)}">Pin to compare</button>`;
   }
   if (others.length > 0) {
     html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
     const visible = others.slice(0, shownOthersCount);
-    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
+    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(w)}" aria-label="Pin ${escapeHtml(w)} to compare">Pin</button>`).join('')}</div>`;
     const remaining = others.length - visible.length;
     if (remaining > 0) {
       html += '<button type="button" class="copy-btn show-more-btn" id="showMoreResults" data-show-more="1">Show more (' + remaining + ' more)</button>';
@@ -353,6 +362,7 @@ async function runNumberSearch(options) {
     // stripped by the cleaner (#139), not rejected here.
   }
   if (cleaned.length > MAX_NUMBER_LENGTH) {
+    shareState.q = ''; updateShareUrl();
     numberResult.innerHTML = '';
     showError(numberError, 'Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
     return;
@@ -367,7 +377,10 @@ async function runNumberSearch(options) {
     }
     if (!value) {
       numberResult.innerHTML = '';
-      if (!live) showError(numberError, 'Please enter a phone number.');
+      if (!live) {
+        shareState.q = ''; updateShareUrl();
+        showError(numberError, 'Please enter a phone number.');
+      }
       return;
     }
   try {
@@ -387,6 +400,7 @@ async function runNumberSearch(options) {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
       numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
+      shareState.q = value; updateShareUrl();
       recordRecent(RECENTS_NUMBER_KEY, value);
       if (focusAfter) focusResultRegion(numberResult);
       return;
@@ -395,9 +409,11 @@ async function runNumberSearch(options) {
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
+    shareState.q = value; updateShareUrl();
     recordRecent(RECENTS_NUMBER_KEY, value);
     renderNumberResults(focusAfter);
   } catch (err) {
+    shareState.q = ''; updateShareUrl();
     if (err instanceof WordifierError) {
       showError(numberError, err.message || NUMBER_INPUT_ERROR);
     } else {
@@ -470,7 +486,10 @@ async function runWordsConversion(options) {
     const value = (typeof rawValue === 'string' ? rawValue : String(rawValue ?? '')).trim();
     if (!value) {
       wordsResult.innerHTML = '';
-      if (!live) showError(wordsError, 'Please enter a word or number.');
+      if (!live) {
+        shareState.w = ''; updateShareUrl();
+        showError(wordsError, 'Please enter a word or number.');
+      }
       return;
     }
     // Characters outside letters/digits/space/'()'-'/'.' are rejected
@@ -479,6 +498,7 @@ async function runWordsConversion(options) {
     // #69 Unsupported-character error is shown unchanged — the demo
     // does not duplicate that library rejection.
     if (/[^\p{L}0-9\s().-]+/u.test(value)) {
+      shareState.w = ''; updateShareUrl();
       wordsResult.innerHTML = '';
       showError(wordsError, "Please enter a word using only letters, digits, spaces and ()-. punctuation, with at least one letter.");
       return;
@@ -487,6 +507,7 @@ async function runWordsConversion(options) {
     // '(123)') has nothing to convert. Inputs whose only letters are
     // non-ASCII skip this and let the library reject them (#69).
     if (!/[A-Za-z]/.test(value) && !/[^\x00-\x7F]/.test(value)) {
+      shareState.w = ''; updateShareUrl();
       wordsResult.innerHTML = '';
       showError(wordsError, 'Please enter a word containing at least one letter — numbers or punctuation alone cannot be converted.');
       return;
@@ -512,6 +533,7 @@ async function runWordsConversion(options) {
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
       wordsResult.innerHTML = '<span class="visually-hidden">Converted to ' + escapeHtml(digitsOnly) + '.</span>' + `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
       if (focusAfter) focusResultRegion(wordsResult);
+      shareState.w = value; updateShareUrl();
       recordRecent(RECENTS_WORDS_KEY, value);
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
@@ -519,6 +541,7 @@ async function runWordsConversion(options) {
       // #175: offer a one-click ASCII preview chip when stripping
       // diacritics yields a supported spelling.
       let previewHtml = '';
+      shareState.w = ''; updateShareUrl();
       if (err instanceof WordifierError) {
         showError(wordsError, err.message || 'Please enter a word or number.');
         const preview = asciiPreviewFor(value);
@@ -560,6 +583,57 @@ wordsInput.addEventListener('input', () => {
     runWordsConversion({ focusAfter: false, live: true });
   }, 300);
 });
+
+// Shareable demo state (#129 ?n=, generalized by #157 to
+// ?mode=&q=&w=): successful conversions write their trimmed value;
+// validation errors REMOVE that panel's param (pinned decision: the
+// URL must never encode an invalid value as if shareable). Legacy
+// ?n= is still accepted on load (as q). Values are data only — they
+// land in input.value / validation paths, never innerHTML. Hash and
+// the inactive panel's param are preserved across updates.
+const shareState = { mode: 'number', q: '', w: '' };
+function buildShareUrl() {
+  try {
+    if (typeof URLSearchParams === 'undefined') return null;
+    const params = new URLSearchParams();
+    params.set('mode', shareState.mode);
+    if (shareState.q) params.set('q', shareState.q);
+    if (shareState.w) params.set('w', shareState.w);
+    const path = (window.location && window.location.pathname) || '/';
+    const hash = (window.location && window.location.hash) || '';
+    return path + '?' + params.toString() + hash;
+  } catch (_) {
+    return null;
+  }
+}
+function updateShareUrl() {
+  try {
+    if (typeof history === 'undefined' || !history.replaceState) return;
+    const url = buildShareUrl();
+    if (url) history.replaceState(null, '', url);
+  } catch (_) { /* share/bootstrapping is best-effort */ }
+}
+function restoreShareState() {
+  try {
+    if (typeof URLSearchParams === 'undefined') return;
+    const search = (window.location && window.location.search) || '';
+    const params = new URLSearchParams(search);
+    shareState.mode = params.get('mode') === 'words' ? 'words' : 'number';
+    shareState.q = params.get('q') || params.get('n') || '';
+    shareState.w = params.get('w') || '';
+    if (shareState.q) numberInput.value = shareState.q;
+    if (shareState.w) wordsInput.value = shareState.w;
+    updateNumberCounter();
+    const target = shareState.mode === 'words' ? 'panel-words' : 'panel-number';
+    const tab = demoTabs.find(t => t.dataset && t.dataset.target === target);
+    if (tab) activateDemoTab(tab);
+    if (shareState.mode === 'words' && shareState.w) {
+      runWordsConversion({ focusAfter: false, live: false });
+    } else if (shareState.q) {
+      runNumberSearch({ focusAfter: false, live: false });
+    }
+  } catch (_) { /* malformed params fall back to defaults */ }
+}
 
 // Recent searches on-device (#162): last 10 submitted queries per
 // panel, stored only in localStorage — nothing leaves the device.
@@ -699,6 +773,106 @@ function wireFavoritesList() {
 wireFavoritesList();
 renderFavorites();
 
+// Comparison tray (#201): pin up to two finalists (best match or any
+// All chip, from current or past searches) side by side with number,
+// vanity form and matched-word length. Persists on-device; pinning a
+// third replaces the oldest with a visible notice.
+const COMPARE_KEY = 'wordify.compare.v1';
+function loadCompareList() {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const parsed = JSON.parse(localStorage.getItem(COMPARE_KEY) || '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter(e => e && typeof e.q === 'string' && typeof e.v === 'string')
+      : [];
+  } catch (_) {
+    return [];
+  }
+}
+function saveCompareList(list) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(COMPARE_KEY, JSON.stringify(list));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function compareWordLength(vanity) {
+  const m = /[A-Za-z]+/.exec(vanity);
+  return m ? m[0].length : 0;
+}
+function setCompareNotice(message) {
+  const notice = document.getElementById('compareNotice');
+  if (notice) notice.textContent = message;
+}
+function pinToCompare(vanity) {
+  if (!lastNumberSearch) {
+    announceCopyStatus('Run a search first.');
+    return;
+  }
+  const entry = { q: lastNumberSearch.query, v: vanity };
+  const list = loadCompareList();
+  if (list.some(e => e.q === entry.q && e.v === entry.v)) {
+    setCompareNotice('“' + vanity + '” is already pinned.');
+    return;
+  }
+  let notice = 'Pinned “' + vanity + '” to compare.';
+  if (list.length >= 2) {
+    const removed = list.shift();
+    notice = 'Pinned “' + vanity + '” — oldest (“' + removed.v + '”) replaced.';
+  }
+  list.push(entry);
+  saveCompareList(list);
+  renderCompare();
+  setCompareNotice(notice);
+}
+function renderCompare() {
+  const tray = document.getElementById('compareTray');
+  const grid = document.getElementById('compareGrid');
+  if (!tray || !grid) return;
+  const list = loadCompareList();
+  grid.innerHTML = list.map((e, i) =>
+    '<div class="compare-card">' +
+    '<p><strong>' + escapeHtml(e.v) + '</strong></p>' +
+    '<p class="compare-meta">Number: ' + escapeHtml(e.q) + ' · Word length: ' + compareWordLength(e.v) + '</p>' +
+    '<button type="button" class="copy-btn" data-copy="' + escapeHtml(e.v) + '" aria-label="Copy ' + escapeHtml(e.v) + '">Copy</button>' +
+    '<button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="' + escapeHtml(e.v) + '">Convert this</button>' +
+    '<button type="button" class="copy-btn" data-compare-remove="' + i + '" aria-label="Remove ' + escapeHtml(e.v) + ' from comparison">Remove</button>' +
+    '</div>').join('');
+  tray.hidden = list.length === 0;
+}
+const compareGridEl = document.getElementById('compareGrid');
+if (compareGridEl) {
+  compareGridEl.addEventListener('click', (e) => {
+    const target = e && e.target;
+    if (!target) return;
+    const removeBtn = storedListButton(target, 'compareRemove', '[data-compare-remove]');
+    if (removeBtn) {
+      const list = loadCompareList();
+      const index = Number(removeBtn.dataset.compareRemove);
+      if (index >= 0 && index < list.length) {
+        const removed = list.splice(index, 1)[0];
+        saveCompareList(list);
+        renderCompare();
+        setCompareNotice('Removed “' + removed.v + '” from comparison.');
+        if (list.length === 0) setCompareNotice('');
+      }
+      return;
+    }
+    const transferBtn = storedListButton(target, 'transferTarget', '[data-transfer-target]');
+    if (transferBtn) {
+      transferResultToPanel(transferBtn.dataset.transferTarget, transferBtn.dataset.value || '');
+      return;
+    }
+    const copyBtn = target.dataset && typeof target.dataset.copy === 'string'
+      ? target
+      : (typeof target.closest === 'function' ? target.closest('[data-copy]') : null);
+    if (copyBtn && typeof copyBtn.dataset.copy === 'string') copyResultText(copyBtn.dataset.copy);
+  });
+}
+renderCompare();
+
 // Batch conversion (#191): paste one number per line, get a per-line
 // best match or named error. Capped so a huge paste cannot freeze
 // the page; dictionary-gated like the single search.
@@ -748,6 +922,40 @@ if (batchRunBtn) {
   batchRunBtn.addEventListener('click', () => { runBatchConversion(); });
 }
 
+// Dictionary word checker (#199): single-word yes/no against the
+// loaded Trie, same dictionary-gated lifecycle as the Number panel.
+// Scope is always stated: absence from the built-in list does not
+// make a coined brand word unusable. No conversion is submitted.
+const wordCheckForm = document.getElementById('wordCheckForm');
+const wordCheckInput = document.getElementById('wordCheckInput');
+const wordCheckResult = document.getElementById('wordCheckResult');
+if (wordCheckForm && wordCheckInput && wordCheckResult) {
+  wordCheckForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const raw = String(wordCheckInput.value || '').trim();
+    if (!raw) {
+      wordCheckResult.innerHTML = '<p class="demo-result-empty">Type a word to check.</p>';
+      return;
+    }
+    await dictionaryReady;
+    if (!dictionaryTrie) {
+      wordCheckResult.innerHTML = '<p class="demo-result-empty">Dictionary still loading or failed to load — use Retry loading dictionary above, then check again.</p>';
+      return;
+    }
+    const word = raw.toLowerCase();
+    if (!/^[a-z]+$/.test(word)) {
+      wordCheckResult.innerHTML = '<p class="demo-result-empty">Only lowercase a–z letters can be checked (got “' + escapeHtml(raw) + '”) — remove digits, spaces and accented letters.</p>';
+      return;
+    }
+    const found = dictionaryTrie.search(word);
+    wordCheckResult.innerHTML =
+      '<p>' + (found
+        ? 'Yes — “' + escapeHtml(word) + '” is in the built-in dictionary.'
+        : 'No — “' + escapeHtml(word) + '” is not in the built-in dictionary.') + '</p>' +
+      '<p class="demo-result-empty">Scope: built-in word list only. Absence does not mean the word is unusable — coined brand words are simply not in the list.</p>';
+  });
+}
+
 // Print buttons (#192): delegate to the browser print pipeline; the
 // @media print stylesheet keeps only the active panel and results.
 function wirePrint(buttonId) {
@@ -759,6 +967,58 @@ function wirePrint(buttonId) {
 }
 wirePrint('numberPrint');
 wirePrint('wordsPrint');
+
+// Copy-link (#157): copies the current canonical share URL (built
+// from shareState so it is correct even before replaceState runs).
+const copyLinkBtn = document.getElementById('copyLinkBtn');
+if (copyLinkBtn) {
+  copyLinkBtn.addEventListener('click', () => {
+    const local = buildShareUrl();
+    const href = (window.location && window.location.href) || '';
+    const origin = (window.location && window.location.origin) || '';
+    const full = origin && local ? origin + local : (href || local || '');
+    if (!full) {
+      announceCopyStatus('No link to copy yet — run a conversion first.');
+      return;
+    }
+    copyResultText(full, 'Link copied — share it anywhere.');
+  });
+}
+
+// Keyboard shortcuts (#196): Alt+1 / Alt+2 jump to the Number / Words
+// inputs from anywhere except while already typing in a field (so
+// typing is never hijacked); Escape in an input returns focus to
+// that panel's tab. No conflict with tablist Arrow/Home/End handling,
+// which lives on the tab elements themselves.
+function focusDemoInput(which) {
+  const tabId = which === 'words' ? 'tab-words' : 'tab-number';
+  const tab = demoTabs.find(t => t.id === tabId);
+  if (tab) activateDemoTab(tab);
+  const input = which === 'words' ? wordsInput : numberInput;
+  if (input && typeof input.focus === 'function') input.focus();
+}
+document.addEventListener('keydown', (e) => {
+  const target = e && e.target;
+  const tag = target && target.tagName ? String(target.tagName).toUpperCase() : '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
+    !!(target && target.isContentEditable);
+  if (e.key === 'Escape') {
+    if (typing && (target === numberInput || target === wordsInput)) {
+      const tab = document.getElementById(target === numberInput ? 'tab-number' : 'tab-words');
+      if (tab && typeof tab.focus === 'function') tab.focus();
+      else if (typeof target.blur === 'function') target.blur();
+    }
+    return;
+  }
+  if (!e.altKey || typing) return;
+  if (e.code === 'Digit1' || e.code === 'Numpad1') {
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    focusDemoInput('number');
+  } else if (e.code === 'Digit2' || e.code === 'Numpad2') {
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    focusDemoInput('words');
+  }
+});
 
 // Text-size preference (#195): Standard/Large persisted on-device.
 // First visit follows the standard default; the choice survives
@@ -794,6 +1054,41 @@ if (textSizeToggleBtn) {
     applyTextSize(next);
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(TEXT_SIZE_KEY, next);
+    } catch (_) { /* storage unavailable: preference lasts this visit */ }
+  });
+}
+
+// High-contrast preference (#202): header toggle applying the
+// html[data-contrast="high"] token set, persisted on-device with
+// aria-pressed. Independent of text-size; forced-colors (#148)
+// behaviour is untouched (UA colors still win there).
+const CONTRAST_KEY = 'wordify.contrast.v1';
+function applyContrastSetting(high) {
+  const root = document.documentElement;
+  if (root) {
+    if (!root.dataset) root.dataset = {};
+    root.dataset.contrast = high ? 'high' : 'standard';
+  }
+  const btn = document.getElementById('contrastToggle');
+  if (btn) btn.setAttribute('aria-pressed', String(high));
+}
+function storedContrast() {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    return localStorage.getItem(CONTRAST_KEY) === 'high';
+  } catch (_) {
+    return false;
+  }
+}
+applyContrastSetting(storedContrast());
+const contrastToggleBtn = document.getElementById('contrastToggle');
+if (contrastToggleBtn) {
+  contrastToggleBtn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = !(root && root.dataset && root.dataset.contrast === 'high');
+    applyContrastSetting(next);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(CONTRAST_KEY, next ? 'high' : 'standard');
     } catch (_) { /* storage unavailable: preference lasts this visit */ }
   });
 }
@@ -937,6 +1232,11 @@ function handleResultCopyClick(e) {
     }
     return;
   }
+  // Compare pinning (#201).
+  if (target.dataset && typeof target.dataset.comparePin === 'string') {
+    pinToCompare(target.dataset.comparePin);
+    return;
+  }
   // Favorite toggle on the best match (#163).
   if (target.dataset && typeof target.dataset.favoriteToggle === 'string') {
     toggleFavorite();
@@ -1038,6 +1338,11 @@ function wireSurprise(buttonId, pool, inputEl, formEl) {
 }
 wireSurprise('numberSurprise', SURPRISE_NUMBERS, numberInput, numberForm);
 wireSurprise('wordsSurprise', SURPRISE_WORDS, wordsInput, wordsForm);
+
+// Restore shareable state last (#157): autoruns execute conversions
+// that reference wiring consts initialized above; running this during
+// eval (before those consts) would hit TDZ errors in the Words path.
+restoreShareState();
 
 // trie search animation
 (function () {

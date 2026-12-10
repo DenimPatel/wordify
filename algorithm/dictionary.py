@@ -51,13 +51,22 @@ class Dictionary:
         in the insert phase, after validation, so a duplicate valid
         line never masks an invalid token elsewhere in the file.
         """
-        with open(dict_name, encoding='utf-8') as file:
-            tokens = []
-            for line in file:
-                parts = line.split()
-                if not parts:
-                    continue
-                tokens.append(parts[0])
+        try:
+            with open(dict_name, encoding='utf-8') as file:
+                tokens = []
+                for line in file:
+                    parts = line.split()
+                    if not parts:
+                        continue
+                    tokens.append(parts[0])
+        except FileNotFoundError:
+            # Name the path and the bundled alternative (#185) while
+            # keeping the FileNotFoundError type callers catch (the
+            # Wordifier bundled-basename fallback keys on it).
+            raise FileNotFoundError(
+                f"Dictionary file not found: {dict_name!r}. Check the "
+                "path, or use load_bundled_dictionary() for the "
+                "packaged dictionary.") from None
         for token in tokens:
             for character in token:
                 try:
@@ -65,7 +74,9 @@ class Dictionary:
                 except ValueError:
                     raise ValueError(
                         f"Invalid dictionary word {token!r}: "
-                        "Trie only supports 'a'-'z'") from None
+                        "Trie only supports 'a'-'z'. Hint: use lowercase "
+                        "a-z words, or the bundled dictionary via "
+                        "load_bundled_dictionary().") from None
         for token in tokens:
             if self.data.search(token):
                 continue
