@@ -10,7 +10,11 @@
 <meta property="og:description" content="Wordify finds memorable word substitutions for phone numbers using a dictionary-backed keypad search, and converts them back again.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://denimpatel.github.io/wordify/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://denimpatel.github.io/wordify/assets/social-card.svg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://denimpatel.github.io/wordify/assets/social-card.svg">
 <meta name="twitter:title" content="Wordify — Turn phone numbers into words">
 <meta name="twitter:description" content="Wordify finds memorable word substitutions for phone numbers using a dictionary-backed keypad search, and converts them back again.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231C1C1A'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='16' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
@@ -30,6 +34,7 @@
       <a href="#how">How it works</a>
     </nav>
     <div style="display:flex;align-items:center;gap:14px;">
+      <button type="button" class="btn btn-ghost contrast-toggle" id="themeToggle" aria-pressed="false" aria-label="Theme: system">Theme: System</button>
       <button type="button" class="btn btn-ghost contrast-toggle" id="contrastToggle" aria-pressed="false" aria-label="Toggle high contrast">Contrast</button>
       <a href="#demo" class="nav-cta">Try it</a>
       <button class="menu-btn" id="menuBtn" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
@@ -111,6 +116,10 @@
           <p class="compare-title">Compare finalists</p>
           <div class="compare-grid" id="compareGrid"></div>
           <p class="demo-result-empty" id="compareNotice" role="status"></p>
+        </div>
+        <div class="all-filter-row" id="allFilterRow" hidden>
+          <label class="example-label" for="allFilterInput">Filter matches:</label>
+          <input type="text" class="demo-input all-filter-input" id="allFilterInput" placeholder="e.g. train" autocomplete="off" autocorrect="off" spellcheck="false">
         </div>
         <div class="demo-result" id="numberResult" role="status" aria-live="polite" tabindex="-1"></div>
         <div class="readiness-check">
@@ -210,6 +219,10 @@
       <div class="trie-demo-head">
         <h3>Watch the Trie search for a word</h3>
         <p>The dictionary is stored as a Trie — a tree where every step down spells one more letter. A word is "found" when a search ends exactly on a node marked as a word's end.</p>
+        <div class="trie-controls" id="trieControls">
+          <button type="button" class="btn btn-ghost" id="triePauseBtn" aria-pressed="false">Pause</button>
+          <button type="button" class="btn btn-ghost" id="trieStepBtn">Step</button>
+        </div>
       </div>
       <div class="trie-demo-body" aria-describedby="trieDescription">
         <svg class="trie-svg" viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -239,7 +252,7 @@
         <div class="trie-demo-status">
           <span class="trie-query-label">Searching for</span>
           <span class="trie-query" id="trieQuery">CAR</span>
-          <span class="trie-result" id="trieResult" role="status" aria-live="polite"></span>
+          <span class="trie-result" id="trieResult" role="status" aria-live="polite" tabindex="-1"></span>
         </div>
       </div>
     </div>

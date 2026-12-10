@@ -202,6 +202,81 @@ class Wordifier {
     return outputCase === 'lower' ? result.toLowerCase() : result;
   }
 
+  // Opt-in ranked results (#180), mirroring Python
+  // ranked_wordifications: dedupe (first occurrence), filter by
+  // minimum matched-word length, stable sort by matched length desc
+  // (generation-order tiebreak), then limit. Defaults unchanged.
+  rankedWordifications(number, options) {
+    requireString(number, 'number');
+    const opts = options || {};
+    const limit = opts.limit !== undefined ? opts.limit : null;
+    const minWordLength = opts.minWordLength !== undefined ? opts.minWordLength : 1;
+    if (limit !== null) {
+      if (typeof limit !== 'number' || !Number.isInteger(limit)) {
+        throw new WordifierError('limit must be an integer or None.');
+      }
+      if (limit < 1) {
+        throw new WordifierError('limit must be a positive integer or None.');
+      }
+    }
+    if (typeof minWordLength !== 'number' || !Number.isInteger(minWordLength)) {
+      throw new WordifierError('min_word_length must be an integer.');
+    }
+    if (minWordLength < 1) {
+      throw new WordifierError('min_word_length must be a positive integer.');
+    }
+    const unique = [...new Set(this.allWordifications(number))];
+    const matchedLength = (ans) => {
+      const m = /[A-Za-z]+/.exec(ans);
+      return m ? m[0].length : 0;
+    };
+    const ranked = unique.filter(ans => matchedLength(ans) >= minWordLength);
+    ranked.sort((a, b) => matchedLength(b) - matchedLength(a));
+    return limit !== null ? ranked.slice(0, limit) : ranked;
+  }
+
+  // Explain the best wordification (#183), mirroring Python
+  // explain_wordification: null when no match; otherwise prefix /
+  // word / segments (longest-first) / suffix / matchedLength /
+  // result for the numberToWords winner (later-tie-wins).
+  explainWordification(number) {
+    requireString(number, 'number');
+    const query = removeNonAlphaNumeric(number);
+    this._isValidQuery(query);
+    let result = '';
+    let resultWord = '';
+    let resultStart = 2;
+    let lastWord = '';
+    for (let i = 2; i < query.length; i++) {
+      const queryToCombinations = query.slice(i);
+      const allCombinations = findAllCombinations(queryToCombinations);
+      const words = this.checkWordsAgainstDictionary(allCombinations);
+      for (const word of words) {
+        const ans = query.slice(0, i) + word + query.slice(i + word.length);
+        if (word.length >= lastWord.length) {
+          result = ans;
+          resultWord = word;
+          resultStart = i;
+          lastWord = word;
+        }
+      }
+    }
+    if (!result) {
+      return null;
+    }
+    const segments = this.trie.segmentWords(resultWord.toLowerCase()) || [resultWord.toLowerCase()];
+    return {
+      input: number,
+      cleaned: query,
+      prefix: query.slice(0, resultStart),
+      word: resultWord,
+      segments,
+      suffix: query.slice(resultStart + resultWord.length),
+      matchedLength: resultWord.length,
+      result,
+    };
+  }
+
   static wordsToNumber(queryString, options) {
     requireString(queryString, 'queryString');
     const digitsOnly = options && options.digitsOnly !== undefined ? options.digitsOnly : false;

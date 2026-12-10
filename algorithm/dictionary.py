@@ -6,6 +6,11 @@ Methods:
     search word in dictionary
     search string consist of multiply words
 """
+from __future__ import annotations
+
+from collections.abc import Iterable
+from pathlib import Path
+
 from algorithm.trie import Trie
 
 
@@ -19,26 +24,73 @@ class Dictionary:
         search
         search_multi_words
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.data = Trie()
         self.total_count = 0
 
-    def __len__(self):
+    def __len__(self) -> int:
         """
         Return the length of Dictionary
         """
         return self.total_count
 
-    def add_to_dictionary_from_txt(self, dict_name):
+    def _validated_tokens(self, tokens: Iterable[str], normalize_case: bool = False) -> list[str]:
+        """
+        Validate raw tokens and return cleaned unique-agnostic list.
+
+        Shared by the txt loader and the iterable loader (#181):
+        items are stripped, blank items skipped, case-normalized
+        when requested, and every remaining character validated
+        against 'a'-'z' BEFORE any insert (atomicity). Non-string
+        items raise TypeError naming the index; invalid words raise
+        ValueError naming the original token plus the bundled hint.
+        """
+        processed = []
+        for index, token in enumerate(tokens):
+            if not isinstance(token, str):
+                raise TypeError(
+                    f"words[{index}] must be str, got {type(token).__name__}.")
+            cleaned = token.strip()
+            if normalize_case:
+                cleaned = cleaned.lower()
+            if not cleaned:
+                continue
+            for character in cleaned:
+                try:
+                    Trie.char_to_index(character)
+                except ValueError:
+                    raise ValueError(
+                        f"Invalid dictionary word {token!r}: "
+                        "Trie only supports 'a'-'z'. Hint: use lowercase "
+                        "a-z words, or the bundled dictionary via "
+                        "load_bundled_dictionary().") from None
+            processed.append(cleaned)
+        return processed
+
+    def _insert_tokens(self, processed: list[str]) -> int:
+        """Insert validated tokens, counting only new unique words."""
+        added = 0
+        for token in processed:
+            if self.data.search(token):
+                continue
+            self.data.insert(token)
+            self.total_count = self.total_count + 1
+            added += 1
+        return added
+
+    def add_to_dictionary_from_txt(self, dict_name: str | Path, normalize_case: bool = False) -> None:
         """
         Import information from txt file
         which contains words in each line
 
         Blank/whitespace-only lines are skipped, so CRLF files and
         trailing blank lines load like LF files (issue #72). Only
-        the first token of each line is inserted, verbatim: tokens
+        the first token of each line is inserted: with
+        normalize_case=False (default) tokens are verbatim and
         outside 'a'-'z' (e.g. uppercase) raise ValueError from the
-        Trie, per the documented #9 case policy.
+        Trie, per the documented #9 case policy; with
+        normalize_case=True (#181) tokens are lowercased first.
+        ``dict_name`` may be a str or os.PathLike (#181).
 
         Atomic (#120): every line's first token is validated before
         any insert, so an invalid token on any line raises ValueError
@@ -67,23 +119,43 @@ class Dictionary:
                 f"Dictionary file not found: {dict_name!r}. Check the "
                 "path, or use load_bundled_dictionary() for the "
                 "packaged dictionary.") from None
-        for token in tokens:
-            for character in token:
-                try:
-                    Trie.char_to_index(character)
-                except ValueError:
-                    raise ValueError(
-                        f"Invalid dictionary word {token!r}: "
-                        "Trie only supports 'a'-'z'. Hint: use lowercase "
-                        "a-z words, or the bundled dictionary via "
-                        "load_bundled_dictionary().") from None
-        for token in tokens:
-            if self.data.search(token):
-                continue
-            self.data.insert(token)
-            self.total_count = self.total_count + 1
+        processed = self._validated_tokens(tokens, normalize_case)
+        self._insert_tokens(processed)
 
-    def add_single_word(self, word_to_add):
+    def add_words_from_iterable(self, words: Iterable[str], normalize_case: bool = False) -> int:
+        """
+        Add words from any iterable of strings (#181).
+
+        For notebook/CSV/generated word lists that should not need a
+        temp txt file. Each item is stripped; blank items are
+        skipped. Unlike txt lines, an item is the whole word (no
+        first-token split), so embedded spaces are invalid unless
+        they are the stripped edges. With normalize_case=True items
+        are lowercased before validation; the default is the strict
+        a-z policy. Atomic: all items are validated before any
+        insert, so a failure leaves the dictionary unchanged.
+        Returns the number of NEW unique words added.
+
+        A bare string/bytes value is rejected (it would iterate
+        characters, not words); non-string items raise TypeError.
+        """
+        if isinstance(words, (str, bytes)) or words is None:
+            raise TypeError(
+                "words must be an iterable of strings, not a single string.")
+        try:
+            tokens = list(words)
+        except TypeError:
+            raise TypeError(
+                f"words must be an iterable of strings, got {type(words).__name__}.") from None
+        processed = self._validated_tokens(tokens, normalize_case)
+        return self._insert_tokens(processed)
+
+    def clear(self) -> None:
+        """Remove every word (#181); len() becomes 0."""
+        self.data = Trie()
+        self.total_count = 0
+
+    def add_single_word(self, word_to_add: str) -> None:
         """
         Insert one word into dictionary
 
@@ -107,7 +179,7 @@ class Dictionary:
         self.data.insert(word_to_add)
         self.total_count = self.total_count + 1
 
-    def remove_single_word(self, word_to_remove):
+    def remove_single_word(self, word_to_remove: str) -> bool:
         """
         Remove one word from the dictionary (#188, blocklist support).
 
@@ -129,13 +201,22 @@ class Dictionary:
         self.total_count = self.total_count - 1
         return True
 
-    def search(self, word_to_search):
+    def segment_words(self, key: str) -> list[str] | None:
+        """
+        Segment a lowercase key into dictionary words, or None (#183).
+
+        Thin wrapper over Trie.segment_words (longest-first
+        deterministic reconstruction); see there for semantics.
+        """
+        return self.data.segment_words(key)
+
+    def search(self, word_to_search: str) -> bool:
         """
         Search a word in dictionary
         """
         return self.data.search(word_to_search)
 
-    def search_multi_words(self, multi_words):
+    def search_multi_words(self, multi_words: str) -> bool:
         """
         Search whether all words containing in string is present
         """

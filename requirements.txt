@@ -2,3 +2,5 @@ pytest==9.2.0
 # pytest-cov provides --cov/--cov-branch/--cov-fail-under for the #66 gate;
 # it pulls in coverage.
 pytest-cov==7.1.0
+# mypy runs the #117 public-API type gate in CI (config in pyproject.toml).
+mypy==2.4.1

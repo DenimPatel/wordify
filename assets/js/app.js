@@ -308,6 +308,7 @@ function bestWordificationFromAll(all) {
 const RESULTS_PAGE_SIZE = 20;
 let lastNumberSearch = null;
 let shownOthersCount = 0;
+let allFilterText = '';
 function renderNumberResults(focusAfter) {
   if (!lastNumberSearch) return;
   const best = lastNumberSearch.best;
@@ -319,14 +320,34 @@ function renderNumberResults(focusAfter) {
     html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn" data-copy="${escapeHtml(best)}" aria-label="Copy ${escapeHtml(best)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button><button type="button" class="copy-btn favorite-btn" id="favoriteToggle" data-favorite-toggle="1" aria-pressed="${isFavorite ? 'true' : 'false'}">${isFavorite ? '★ Favorited' : '☆ Favorite'}</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(best)}">Pin to compare</button>`;
   }
   if (others.length > 0) {
-    html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
-    const visible = others.slice(0, shownOthersCount);
-    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(w)}" aria-label="Pin ${escapeHtml(w)} to compare">Pin</button>`).join('')}</div>`;
-    const remaining = others.length - visible.length;
+    // Display sorting (#164): presentation only — matched-word length
+    // descending, generation order as tiebreak; the best match above
+    // and copy/export payloads keep computation order. Filter (#164)
+    // narrows by substring before paging; label keeps the full total.
+    const decorated = others.map((w, idx) => {
+      const m = /[A-Za-z]+/.exec(w);
+      return { w, idx, len: m ? m[0].length : 0, start: m ? m.index : 0, run: m ? m[0] : '' };
+    });
+    const filtered = allFilterText
+      ? decorated.filter(d => d.w.toLowerCase().includes(allFilterText))
+      : decorated;
+    const sorted = filtered.slice().sort((a, b) => (b.len - a.len) || (a.idx - b.idx));
+    const labelSuffix = allFilterText ? ' · ' + filtered.length + ' matching' : '';
+    html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})${labelSuffix}</div>`;
+    const visible = sorted.slice(0, shownOthersCount);
+    html += `<div class="all-results">${visible.map(d => {
+      const highlighted = escapeHtml(d.w.slice(0, d.start)) +
+        '<span class="match-highlight">' + escapeHtml(d.run) + '</span>' +
+        escapeHtml(d.w.slice(d.start + d.run.length));
+      return `<span class="chip">${highlighted}</span><span class="match-len">(${d.len})</span><button type="button" class="copy-btn" data-copy="${escapeHtml(d.w)}" aria-label="Copy ${escapeHtml(d.w)}">Copy</button><button type="button" class="copy-btn compare-pin-btn" data-compare-pin="${escapeHtml(d.w)}" aria-label="Pin ${escapeHtml(d.w)} to compare">Pin</button>`;
+    }).join('')}</div>`;
+    const remaining = sorted.length - visible.length;
     if (remaining > 0) {
       html += '<button type="button" class="copy-btn show-more-btn" id="showMoreResults" data-show-more="1">Show more (' + remaining + ' more)</button>';
     }
   }
+  const allFilterRow = document.getElementById('allFilterRow');
+  if (allFilterRow) allFilterRow.hidden = !(others.length > 8);
   if (best || others.length > 0) {
     html += '<div class="export-row">' +
       '<button type="button" class="copy-btn" data-export="copy-all">Copy all</button>' +
@@ -335,6 +356,18 @@ function renderNumberResults(focusAfter) {
   }
   numberResult.innerHTML = html;
   if (focusAfter) focusResultRegion(numberResult);
+}
+
+// Live All-matches filter (#164): the input lives outside the
+// re-rendered result region, so typing never loses focus; filtering
+// resets paging to the first page of matches.
+const allFilterInput = document.getElementById('allFilterInput');
+if (allFilterInput) {
+  allFilterInput.addEventListener('input', () => {
+    allFilterText = String(allFilterInput.value || '').trim().toLowerCase();
+    shownOthersCount = RESULTS_PAGE_SIZE;
+    renderNumberResults(false);
+  });
 }
 
 let numberSearchSeq = 0;
@@ -409,6 +442,9 @@ async function runNumberSearch(options) {
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
+    allFilterText = '';
+    const allFilterInputEl = document.getElementById('allFilterInput');
+    if (allFilterInputEl) allFilterInputEl.value = '';
     shareState.q = value; updateShareUrl();
     recordRecent(RECENTS_NUMBER_KEY, value);
     renderNumberResults(focusAfter);
@@ -1093,6 +1129,60 @@ if (contrastToggleBtn) {
   });
 }
 
+// Theme preference (#170): cycles system -> light -> dark by default
+// following prefers-color-scheme, persisted on-device. Manual choices
+// set html[data-theme]; system removes it. aria-pressed marks an
+// explicit (non-system) choice. Independent of high contrast (#202).
+const THEME_KEY = 'wordify.theme.v1';
+const THEME_CYCLE = ['system', 'light', 'dark'];
+const THEME_META_COLORS = { light: '#FAFAF8', dark: '#121412' };
+function applyThemeSetting(theme) {
+  const root = document.documentElement;
+  const mode = THEME_CYCLE.includes(theme) ? theme : 'system';
+  if (root) {
+    if (!root.dataset) root.dataset = {};
+    if (mode === 'system') delete root.dataset.theme;
+    else root.dataset.theme = mode;
+  }
+  const btn = document.getElementById('themeToggle');
+  if (btn) {
+    const label = mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System';
+    btn.textContent = 'Theme: ' + label;
+    btn.setAttribute('aria-label', 'Theme: ' + label.toLowerCase() + ' (click to switch)');
+    btn.setAttribute('aria-pressed', String(mode !== 'system'));
+  }
+  try {
+    const meta = document.querySelector && document.querySelector('meta[name="theme-color"]');
+    const osDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const effectiveDark = mode === 'dark' || (mode === 'system' && osDark);
+    if (meta && typeof meta.setAttribute === 'function') {
+      meta.setAttribute('content', effectiveDark ? THEME_META_COLORS.dark : THEME_META_COLORS.light);
+    }
+  } catch (_) { /* meta sync is best-effort */ }
+}
+function storedTheme() {
+  try {
+    if (typeof localStorage === 'undefined') return 'system';
+    const value = localStorage.getItem(THEME_KEY);
+    return THEME_CYCLE.includes(value) ? value : 'system';
+  } catch (_) {
+    return 'system';
+  }
+}
+applyThemeSetting(storedTheme());
+const themeToggleBtn = document.getElementById('themeToggle');
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const current = root && root.dataset && root.dataset.theme ? root.dataset.theme : 'system';
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(current) + 1) % THEME_CYCLE.length];
+    applyThemeSetting(next);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_KEY, next);
+    } catch (_) { /* storage unavailable: preference lasts this visit */ }
+  });
+}
+
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
 function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
@@ -1156,7 +1246,7 @@ async function copyResultText(text, announcement) {
   return copied;
 }
 // Full-set export (#172): the searched number as header line, then
-// best match followed by every other match in display order (all of
+// best match followed by every other match in generation order (all of
 // them, not just the rendered page). Text/blob APIs only — results
 // never flow through unescaped innerHTML.
 function numberExportText() {
@@ -1406,14 +1496,69 @@ restoreShareState();
     });
   }
 
+  // Pause/step controls (#173): pause freezes timers and the current
+  // frame indefinitely; step renders the next search's final frame
+  // instantly and moves focus to the status line. Reduced-motion
+  // users keep the static frame and the controls are hidden there.
+  let paused = false;
+  let currentIndex = 0;
+  const pauseBtn = document.getElementById('triePauseBtn');
+  const stepBtn = document.getElementById('trieStepBtn');
+  const controlsRow = document.getElementById('trieControls');
+  function renderFinal(entry) {
+    resetTrie();
+    trieQueryEl.textContent = entry.word;
+    entry.nodes.forEach((nodeId, i) => {
+      const nodeEl = document.getElementById('node-' + nodeId);
+      if (!nodeEl) return;
+      if (i === entry.nodes.length - 1) {
+        nodeEl.classList.add(entry.found ? 'found' : 'notfound');
+      } else {
+        nodeEl.classList.add('active');
+      }
+    });
+    entry.edges.forEach(edgeKey => {
+      const edgeEl = document.getElementById(edgesByStep[edgeKey]);
+      if (edgeEl) edgeEl.classList.add('active');
+    });
+    trieResultEl.textContent = entry.found ? `✓ "${entry.word}" found` : `✗ "${entry.word}" not in dictionary`;
+    trieResultEl.classList.add(entry.found ? 'found' : 'notfound');
+  }
+  function setPaused(next) {
+    paused = next;
+    if (pauseBtn) {
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    }
+    if (paused) {
+      clearTimers();
+    } else if (!cancelled) {
+      loop(currentIndex);
+    }
+  }
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => setPaused(!paused));
+  }
+  if (stepBtn) {
+    stepBtn.addEventListener('click', () => {
+      if (!paused) setPaused(true);
+      clearTimers();
+      currentIndex = (currentIndex + 1) % searches.length;
+      renderFinal(searches[currentIndex]);
+      if (trieResultEl && typeof trieResultEl.focus === 'function') trieResultEl.focus();
+    });
+  }
+
   function loop(index) {
-    if (cancelled) return;
-    runSearch(searches[index % searches.length], () => loop(index + 1));
+    if (cancelled || paused) return;
+    currentIndex = index % searches.length;
+    runSearch(searches[currentIndex], () => loop(index + 1));
   }
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (prefersReducedMotion) {
+    if (controlsRow) controlsRow.hidden = true;
     const entry = searches[0];
     entry.nodes.forEach(nodeId => document.getElementById('node-' + nodeId).classList.add('active'));
     entry.edges.forEach(edgeKey => document.getElementById(edgesByStep[edgeKey]).classList.add('active'));
@@ -1428,7 +1573,8 @@ restoreShareState();
         if (e.isIntersecting && !started) {
           started = true;
           cancelled = false;
-          loop(0);
+          if (paused) renderFinal(searches[currentIndex]);
+          else loop(currentIndex);
         } else if (!e.isIntersecting && started) {
           started = false;
           cancelled = true;

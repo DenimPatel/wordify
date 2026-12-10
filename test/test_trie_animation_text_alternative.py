@@ -87,4 +87,10 @@ def test_svg_stays_decorative_and_css_hides_description():
 def test_animation_does_not_steal_focus():
     app_js = (ROOT / "assets/js/app.js").read_text(encoding="utf-8")
     trie_block = app_js[app_js.index("// trie search animation"):]
-    assert ".focus(" not in trie_block
+    # Auto-animation (loop/IntersectionObserver) must never move focus.
+    # The one permitted focus call is the user-initiated Step button
+    # (#173), which refocuses the status line on explicit click.
+    assert trie_block.count(".focus(") == 1
+    step_start = trie_block.index("stepBtn.addEventListener")
+    step_end = trie_block.index("});", step_start)
+    assert ".focus(" in trie_block[step_start:step_end]

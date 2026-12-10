@@ -101,7 +101,32 @@ function occurrences(html, needle) { return html.split(needle).length - 1; }
 // the #80 contract is that the best renders as content exactly once
 // (a leaked All chip would still count here and fail).
 function visibleOccurrences(html, needle) { return html.split('>' + needle + '<').length - 1; }
-function chips(html) { return [...html.matchAll(/<span class="chip">([^<]+)<\/span>/g)].map(m => m[1]); }
+function chips(html) {
+  // Nesting-aware extraction (#164 highlight spans inside chips):
+  // walk span opens/closes from each chip opening, strip inner tags.
+  const out = [];
+  let i = 0;
+  while (true) {
+    const start = html.indexOf('<span class="chip"', i);
+    if (start < 0) break;
+    const openEnd = html.indexOf('>', start);
+    let depth = 1;
+    let j = openEnd + 1;
+    while (j < html.length && depth > 0) {
+      const nextOpen = html.indexOf('<span', j);
+      const nextClose = html.indexOf('</span>', j);
+      if (nextClose < 0) break;
+      if (nextOpen !== -1 && nextOpen < nextClose) { depth++; j = nextOpen + 5; }
+      else {
+        depth--;
+        if (depth === 0) { out.push(html.slice(openEnd + 1, nextClose).replace(/<[^>]+>/g, '')); j = nextClose + 7; break; }
+        j = nextClose + 7;
+      }
+    }
+    i = j;
+  }
+  return out;
+}
 function allCount(html) {
   const m = html.match(/All wordifications \((\d+)\)/);
   return m ? Number(m[1]) : null;
