@@ -1,6 +1,6 @@
 [build-system]
-# setuptools>=77 for the PEP 639 SPDX license string below.
-requires = ["setuptools>=77"]
+# setuptools>=84.2.1 for the PEP 639 SPDX license string below.
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
