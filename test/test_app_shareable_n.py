@@ -87,11 +87,11 @@ async function submitNumber(env, value) {
   await tick();
   check('?n= sets input value', env.getEl('numberInput').value === '5574992', env.getEl('numberInput').value);
   check('?n= auto-runs conversion', env.getEl('numberResult').innerHTML.includes('55PIZZA'), env.getEl('numberResult').innerHTML.slice(0, 200));
-  check('autorun writes ?n= preserving hash', env.state.replaceCalls.includes('/index.html?n=5574992#demo'), JSON.stringify(env.state.replaceCalls));
+  check('autorun writes canonical mode/q preserving hash (#157)', env.state.replaceCalls.includes('/index.html?mode=number&q=5574992#demo'), JSON.stringify(env.state.replaceCalls));
 
   // Best-match copy resolves.
   await submitNumber(env, '9878724665');
-  check('submit updates ?n=', env.state.replaceCalls.includes('/index.html?n=9878724665#demo'), JSON.stringify(env.state.replaceCalls));
+  check('submit updates q param', env.state.replaceCalls.includes('/index.html?mode=number&q=9878724665#demo'), JSON.stringify(env.state.replaceCalls));
   check('best copy button rendered', env.getEl('numberResult').innerHTML.includes('data-copy="9878SCHOOL"'), env.getEl('numberResult').innerHTML.slice(0, 300));
   (env.getEl('numberResult').listeners['click'] || []).forEach(f => f({ target: { dataset: { copy: '9878SCHOOL' } } }));
   await tick();
@@ -99,7 +99,7 @@ async function submitNumber(env, value) {
 
   // Validation error removes the param (pinned decision).
   await submitNumber(env, '5550100');
-  check('validation error removes ?n=', env.state.replaceCalls[env.state.replaceCalls.length - 1] === '/index.html#demo', JSON.stringify(env.state.replaceCalls));
+  check('validation error removes q param', env.state.replaceCalls[env.state.replaceCalls.length - 1] === '/index.html?mode=number#demo', JSON.stringify(env.state.replaceCalls));
 
   // No param: no autorun; submit writes param (punctuation round-trips).
   env = boot('', 'ok');

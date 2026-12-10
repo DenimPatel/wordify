@@ -59,6 +59,12 @@ function activateDemoTab(tab) {
     if (selected) { if (panel.removeAttribute) panel.removeAttribute('hidden'); }
     else if (panel.setAttribute) panel.setAttribute('hidden', '');
   });
+  // Share-state sync (#157): mode follows the active tab. Guarded
+  // because the initial activation runs before shareState exists.
+  try {
+    shareState.mode = tab.dataset.target === 'panel-words' ? 'words' : 'number';
+    updateShareUrl();
+  } catch (_) { /* shareState not yet initialized on first activation */ }
 }
 demoTabs.forEach((tab, index) => {
   tab.addEventListener('click', () => activateDemoTab(tab));
@@ -353,7 +359,7 @@ async function runNumberSearch(options) {
     // stripped by the cleaner (#139), not rejected here.
   }
   if (cleaned.length > MAX_NUMBER_LENGTH) {
-    updateNumberShareParam(null);
+    shareState.q = ''; updateShareUrl();
     numberResult.innerHTML = '';
     showError(numberError, 'Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
     return;
@@ -369,7 +375,7 @@ async function runNumberSearch(options) {
     if (!value) {
       numberResult.innerHTML = '';
       if (!live) {
-        updateNumberShareParam(null);
+        shareState.q = ''; updateShareUrl();
         showError(numberError, 'Please enter a phone number.');
       }
       return;
@@ -391,7 +397,7 @@ async function runNumberSearch(options) {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
       numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
-      updateNumberShareParam(value);
+      shareState.q = value; updateShareUrl();
       recordRecent(RECENTS_NUMBER_KEY, value);
       if (focusAfter) focusResultRegion(numberResult);
       return;
@@ -400,11 +406,11 @@ async function runNumberSearch(options) {
     const others = best ? unique.filter(w => w !== best) : unique;
     lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
     shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
-    updateNumberShareParam(value);
+    shareState.q = value; updateShareUrl();
     recordRecent(RECENTS_NUMBER_KEY, value);
     renderNumberResults(focusAfter);
   } catch (err) {
-    updateNumberShareParam(null);
+    shareState.q = ''; updateShareUrl();
     if (err instanceof WordifierError) {
       showError(numberError, err.message || NUMBER_INPUT_ERROR);
     } else {
@@ -477,7 +483,10 @@ async function runWordsConversion(options) {
     const value = (typeof rawValue === 'string' ? rawValue : String(rawValue ?? '')).trim();
     if (!value) {
       wordsResult.innerHTML = '';
-      if (!live) showError(wordsError, 'Please enter a word or number.');
+      if (!live) {
+        shareState.w = ''; updateShareUrl();
+        showError(wordsError, 'Please enter a word or number.');
+      }
       return;
     }
     // Characters outside letters/digits/space/'()'-'/'.' are rejected
@@ -486,6 +495,7 @@ async function runWordsConversion(options) {
     // #69 Unsupported-character error is shown unchanged — the demo
     // does not duplicate that library rejection.
     if (/[^\p{L}0-9\s().-]+/u.test(value)) {
+      shareState.w = ''; updateShareUrl();
       wordsResult.innerHTML = '';
       showError(wordsError, "Please enter a word using only letters, digits, spaces and ()-. punctuation, with at least one letter.");
       return;
@@ -494,6 +504,7 @@ async function runWordsConversion(options) {
     // '(123)') has nothing to convert. Inputs whose only letters are
     // non-ASCII skip this and let the library reject them (#69).
     if (!/[A-Za-z]/.test(value) && !/[^\x00-\x7F]/.test(value)) {
+      shareState.w = ''; updateShareUrl();
       wordsResult.innerHTML = '';
       showError(wordsError, 'Please enter a word containing at least one letter — numbers or punctuation alone cannot be converted.');
       return;
@@ -519,6 +530,7 @@ async function runWordsConversion(options) {
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
       wordsResult.innerHTML = '<span class="visually-hidden">Converted to ' + escapeHtml(digitsOnly) + '.</span>' + `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
       if (focusAfter) focusResultRegion(wordsResult);
+      shareState.w = value; updateShareUrl();
       recordRecent(RECENTS_WORDS_KEY, value);
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
@@ -526,6 +538,7 @@ async function runWordsConversion(options) {
       // #175: offer a one-click ASCII preview chip when stripping
       // diacritics yields a supported spelling.
       let previewHtml = '';
+      shareState.w = ''; updateShareUrl();
       if (err instanceof WordifierError) {
         showError(wordsError, err.message || 'Please enter a word or number.');
         const preview = asciiPreviewFor(value);
@@ -568,36 +581,56 @@ wordsInput.addEventListener('input', () => {
   }, 300);
 });
 
-// Shareable ?n= number links (#129): a successful Number conversion
-// (or no-match) writes ?n=<trimmed submitted value> via replaceState;
-// validation errors REMOVE the param (pinned decision: the URL must
-// never encode an invalid value as if shareable). Values are data
-// only — they land in input.value / validation paths, never innerHTML.
-function updateNumberShareParam(value) {
+// Shareable demo state (#129 ?n=, generalized by #157 to
+// ?mode=&q=&w=): successful conversions write their trimmed value;
+// validation errors REMOVE that panel's param (pinned decision: the
+// URL must never encode an invalid value as if shareable). Legacy
+// ?n= is still accepted on load (as q). Values are data only — they
+// land in input.value / validation paths, never innerHTML. Hash and
+// the inactive panel's param are preserved across updates.
+const shareState = { mode: 'number', q: '', w: '' };
+function buildShareUrl() {
   try {
-    if (typeof history === 'undefined' || !history.replaceState ||
-        typeof URLSearchParams === 'undefined') return;
+    if (typeof URLSearchParams === 'undefined') return null;
     const params = new URLSearchParams();
-    if (value) params.set('n', value);
+    params.set('mode', shareState.mode);
+    if (shareState.q) params.set('q', shareState.q);
+    if (shareState.w) params.set('w', shareState.w);
     const path = (window.location && window.location.pathname) || '/';
     const hash = (window.location && window.location.hash) || '';
-    const qs = params.toString();
-    history.replaceState(null, '', path + (qs ? '?' + qs : '') + hash);
+    return path + '?' + params.toString() + hash;
+  } catch (_) {
+    return null;
+  }
+}
+function updateShareUrl() {
+  try {
+    if (typeof history === 'undefined' || !history.replaceState) return;
+    const url = buildShareUrl();
+    if (url) history.replaceState(null, '', url);
   } catch (_) { /* share/bootstrapping is best-effort */ }
 }
-function restoreNumberShareParam() {
+function restoreShareState() {
   try {
     if (typeof URLSearchParams === 'undefined') return;
     const search = (window.location && window.location.search) || '';
-    const n = new URLSearchParams(search).get('n');
-    if (n) {
-      numberInput.value = n;
-      updateNumberCounter();
+    const params = new URLSearchParams(search);
+    shareState.mode = params.get('mode') === 'words' ? 'words' : 'number';
+    shareState.q = params.get('q') || params.get('n') || '';
+    shareState.w = params.get('w') || '';
+    if (shareState.q) numberInput.value = shareState.q;
+    if (shareState.w) wordsInput.value = shareState.w;
+    updateNumberCounter();
+    const target = shareState.mode === 'words' ? 'panel-words' : 'panel-number';
+    const tab = demoTabs.find(t => t.dataset && t.dataset.target === target);
+    if (tab) activateDemoTab(tab);
+    if (shareState.mode === 'words' && shareState.w) {
+      runWordsConversion({ focusAfter: false, live: false });
+    } else if (shareState.q) {
       runNumberSearch({ focusAfter: false, live: false });
     }
   } catch (_) { /* malformed params fall back to defaults */ }
 }
-restoreNumberShareParam();
 
 // Recent searches on-device (#162): last 10 submitted queries per
 // panel, stored only in localStorage — nothing leaves the device.
@@ -797,6 +830,23 @@ function wirePrint(buttonId) {
 }
 wirePrint('numberPrint');
 wirePrint('wordsPrint');
+
+// Copy-link (#157): copies the current canonical share URL (built
+// from shareState so it is correct even before replaceState runs).
+const copyLinkBtn = document.getElementById('copyLinkBtn');
+if (copyLinkBtn) {
+  copyLinkBtn.addEventListener('click', () => {
+    const local = buildShareUrl();
+    const href = (window.location && window.location.href) || '';
+    const origin = (window.location && window.location.origin) || '';
+    const full = origin && local ? origin + local : (href || local || '');
+    if (!full) {
+      announceCopyStatus('No link to copy yet — run a conversion first.');
+      return;
+    }
+    copyResultText(full, 'Link copied — share it anywhere.');
+  });
+}
 
 // Text-size preference (#195): Standard/Large persisted on-device.
 // First visit follows the standard default; the choice survives
@@ -1076,6 +1126,11 @@ function wireSurprise(buttonId, pool, inputEl, formEl) {
 }
 wireSurprise('numberSurprise', SURPRISE_NUMBERS, numberInput, numberForm);
 wireSurprise('wordsSurprise', SURPRISE_WORDS, wordsInput, wordsForm);
+
+// Restore shareable state last (#157): autoruns execute conversions
+// that reference wiring consts initialized above; running this during
+// eval (before those consts) would hit TDZ errors in the Words path.
+restoreShareState();
 
 // trie search animation
 (function () {
