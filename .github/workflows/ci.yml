@@ -30,6 +30,8 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run tests with coverage gate
         run: pytest -q --cov=algorithm --cov=utils --cov-branch
+      - name: Type-check public API (mypy)
+        run: mypy algorithm utils
       - name: Installed-package smoke check (from /tmp)
         run: |
           pip install .

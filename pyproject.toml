@@ -40,6 +40,17 @@ select = [
     "UP",
 ]
 
+[tool.mypy]
+# mypy no longer targets 3.9; annotations use `from __future__ import
+# annotations` so runtime stays Python 3.9-safe (Ruff py39 guards syntax).
+python_version = "3.10"
+files = ["algorithm", "utils"]
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+no_implicit_optional = true
+
 [tool.setuptools]
 packages = ["algorithm", "utils", "data"]
 

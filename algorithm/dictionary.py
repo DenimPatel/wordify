@@ -6,6 +6,11 @@ Methods:
     search word in dictionary
     search string consist of multiply words
 """
+from __future__ import annotations
+
+from collections.abc import Iterable
+from pathlib import Path
+
 from algorithm.trie import Trie
 
 
@@ -19,17 +24,17 @@ class Dictionary:
         search
         search_multi_words
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.data = Trie()
         self.total_count = 0
 
-    def __len__(self):
+    def __len__(self) -> int:
         """
         Return the length of Dictionary
         """
         return self.total_count
 
-    def _validated_tokens(self, tokens, normalize_case=False):
+    def _validated_tokens(self, tokens: Iterable[str], normalize_case: bool = False) -> list[str]:
         """
         Validate raw tokens and return cleaned unique-agnostic list.
 
@@ -62,7 +67,7 @@ class Dictionary:
             processed.append(cleaned)
         return processed
 
-    def _insert_tokens(self, processed):
+    def _insert_tokens(self, processed: list[str]) -> int:
         """Insert validated tokens, counting only new unique words."""
         added = 0
         for token in processed:
@@ -73,7 +78,7 @@ class Dictionary:
             added += 1
         return added
 
-    def add_to_dictionary_from_txt(self, dict_name, normalize_case=False):
+    def add_to_dictionary_from_txt(self, dict_name: str | Path, normalize_case: bool = False) -> None:
         """
         Import information from txt file
         which contains words in each line
@@ -117,7 +122,7 @@ class Dictionary:
         processed = self._validated_tokens(tokens, normalize_case)
         self._insert_tokens(processed)
 
-    def add_words_from_iterable(self, words, normalize_case=False):
+    def add_words_from_iterable(self, words: Iterable[str], normalize_case: bool = False) -> int:
         """
         Add words from any iterable of strings (#181).
 
@@ -145,12 +150,12 @@ class Dictionary:
         processed = self._validated_tokens(tokens, normalize_case)
         return self._insert_tokens(processed)
 
-    def clear(self):
+    def clear(self) -> None:
         """Remove every word (#181); len() becomes 0."""
         self.data = Trie()
         self.total_count = 0
 
-    def add_single_word(self, word_to_add):
+    def add_single_word(self, word_to_add: str) -> None:
         """
         Insert one word into dictionary
 
@@ -174,7 +179,7 @@ class Dictionary:
         self.data.insert(word_to_add)
         self.total_count = self.total_count + 1
 
-    def remove_single_word(self, word_to_remove):
+    def remove_single_word(self, word_to_remove: str) -> bool:
         """
         Remove one word from the dictionary (#188, blocklist support).
 
@@ -196,13 +201,13 @@ class Dictionary:
         self.total_count = self.total_count - 1
         return True
 
-    def search(self, word_to_search):
+    def search(self, word_to_search: str) -> bool:
         """
         Search a word in dictionary
         """
         return self.data.search(word_to_search)
 
-    def search_multi_words(self, multi_words):
+    def search_multi_words(self, multi_words: str) -> bool:
         """
         Search whether all words containing in string is present
         """

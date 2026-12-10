@@ -4,7 +4,10 @@ Module provides Wordifier with main functionality:
     all possible wordification of given phone number
     convert wordified number to phone number
 """
+from __future__ import annotations
+
 import re
+from collections.abc import Iterable
 from importlib.metadata import version as _dist_version
 from pathlib import Path
 
@@ -37,7 +40,7 @@ except Exception:
 __all__ = ["MAX_NUMBER_LENGTH", "Wordifier", "__version__"]
 
 
-def _validate_output_case(output_case):
+def _validate_output_case(output_case: str) -> str:
     # Opt-in presentation control (#189): default 'upper' preserves
     # canonical output byte-for-byte; anything else is rejected with
     # the same message text the JS port raises as WordifierError.
@@ -54,11 +57,11 @@ class Wordifier:
         - all_wordifications
         - words_to_number
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.dictionary = Dictionary()
 
     @classmethod
-    def with_bundled_dictionary(cls):
+    def with_bundled_dictionary(cls) -> Wordifier:
         """
         Return a ready-to-use Wordifier with the bundled dictionary
         already loaded (#176).
@@ -81,21 +84,21 @@ class Wordifier:
     # word count, so there is no mirrored len/version surface there.
     __version__ = __version__
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Number of unique words currently loaded."""
         return len(self.dictionary)
 
     @property
-    def word_count(self):
+    def word_count(self) -> int:
         """Unique loaded-word count (same value as ``len(self)``)."""
         return len(self.dictionary)
 
     @property
-    def is_dictionary_loaded(self):
+    def is_dictionary_loaded(self) -> bool:
         """True once at least one word has been loaded."""
         return len(self.dictionary) > 0
 
-    def __contains__(self, word):
+    def __contains__(self, word: object) -> bool:
         """
         ``word in wordifier`` membership test.
 
@@ -111,10 +114,10 @@ class Wordifier:
         except ValueError:
             return False
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Wordifier(words={len(self.dictionary)})"
     
-    def _is_valid_query(self, number_query):
+    def _is_valid_query(self, number_query: str) -> bool:
         # ASCII digits only: str.isdigit() would accept unicode digits
         # (e.g. '٩', '²', '９'), and letters/'_' survive cleaning too.
         # Checked first, mirroring wordifier.js _isValidQuery (#113).
@@ -144,7 +147,7 @@ class Wordifier:
                     f"{index + 1} of {number_query!r})")
         return True
 
-    def all_wordifications(self, number, output_case="upper"):
+    def all_wordifications(self, number: str, output_case: str = "upper") -> list[str]:
         """
         Returns All wordification
         """
@@ -165,7 +168,7 @@ class Wordifier:
         return result
 
     @staticmethod
-    def words_to_number(query_string, digits_only=False):
+    def words_to_number(query_string: str, digits_only: bool = False) -> str:
         """
         converts wordified phone number into numeric phone number
         """
@@ -181,7 +184,7 @@ class Wordifier:
             result = "".join(c for c in result if "0" <= c <= "9")
         return result
 
-    def number_to_words(self, number, output_case="upper"):
+    def number_to_words(self, number: str, output_case: str = "upper") -> str:
         """
         Return word with biggest match
         """
@@ -204,7 +207,9 @@ class Wordifier:
             result = result.lower()
         return result
 
-    def ranked_wordifications(self, number, limit=None, min_word_length=1):
+    def ranked_wordifications(
+        self, number: str, limit: int | None = None, min_word_length: int = 1
+    ) -> list[str]:
         """
         Return wordifications ranked by matched-word quality (#180).
 
@@ -231,7 +236,7 @@ class Wordifier:
             raise ValueError("min_word_length must be a positive integer.")
         unique = list(dict.fromkeys(self.all_wordifications(number)))
 
-        def matched_length(ans):
+        def matched_length(ans: str) -> int:
             match = _LETTER_RUN.search(ans)
             return len(match.group(0)) if match else 0
 
@@ -241,7 +246,9 @@ class Wordifier:
             ranked = ranked[:limit]
         return ranked
 
-    def wordify_many(self, numbers, collect_errors=False):
+    def wordify_many(
+        self, numbers: Iterable[str], collect_errors: bool = False
+    ) -> list[str | None]:
         """
         Best wordification for each number, in input order (#187).
 
@@ -280,7 +287,7 @@ class Wordifier:
             raise TypeError(
                 "numbers must be an iterable of phone-number strings, "
                 f"got {type(numbers).__name__}.") from None
-        results = []
+        results: list[str | None] = []
         for number in iterator:
             try:
                 results.append(self.number_to_words(number))
@@ -291,7 +298,9 @@ class Wordifier:
         return results
 
 
-    def add_words_to_dictionary(self, filename, normalize_case=False):
+    def add_words_to_dictionary(
+        self, filename: str | Path, normalize_case: bool = False
+    ) -> None:
         """
         Add words from file in the dictionary
 
@@ -311,7 +320,9 @@ class Wordifier:
                 raise
             self.dictionary.add_to_dictionary_from_txt(str(bundled), normalize_case)
 
-    def add_words_from_iterable(self, words, normalize_case=False):
+    def add_words_from_iterable(
+        self, words: Iterable[str], normalize_case: bool = False
+    ) -> int:
         """
         Add words from any iterable of strings (#181).
 
@@ -321,11 +332,13 @@ class Wordifier:
         """
         return self.dictionary.add_words_from_iterable(words, normalize_case)
 
-    def clear_dictionary(self):
+    def clear_dictionary(self) -> None:
         """Remove every loaded word (#181)."""
         self.dictionary.clear()
 
-    def replace_dictionary_from_txt(self, filename, normalize_case=False):
+    def replace_dictionary_from_txt(
+        self, filename: str | Path, normalize_case: bool = False
+    ) -> None:
         """
         Replace the whole dictionary from a txt file (#181).
 
@@ -337,7 +350,9 @@ class Wordifier:
         replacement.add_to_dictionary_from_txt(filename, normalize_case)
         self.dictionary = replacement
 
-    def replace_dictionary_from_iterable(self, words, normalize_case=False):
+    def replace_dictionary_from_iterable(
+        self, words: Iterable[str], normalize_case: bool = False
+    ) -> None:
         """
         Replace the whole dictionary from an iterable (#181).
 
@@ -348,7 +363,7 @@ class Wordifier:
         replacement.add_words_from_iterable(words, normalize_case)
         self.dictionary = replacement
 
-    def load_bundled_dictionary(self):
+    def load_bundled_dictionary(self) -> None:
         """
         Load the dictionary txt shipped as package data (#112),
         without any checkout/cwd-relative path.
@@ -356,13 +371,13 @@ class Wordifier:
         self.add_words_to_dictionary(
             str(bundled_data_path("google_10000_medium.txt")))
 
-    def add_single_word_to_dictionary(self, word):
+    def add_single_word_to_dictionary(self, word: str) -> None:
         """
         Add single word in the dictionary
         """
         self.dictionary.add_single_word(word)
 
-    def remove_single_word_from_dictionary(self, word):
+    def remove_single_word_from_dictionary(self, word: str) -> bool:
         """
         Remove single word from the dictionary (#188 blocklist).
 
@@ -373,7 +388,9 @@ class Wordifier:
         """
         return self.dictionary.remove_single_word(word)
 
-    def check_words_against_dictionary(self, all_combinations):
+    def check_words_against_dictionary(
+        self, all_combinations: Iterable[str]
+    ) -> list[str]:
         """
         Return all the combinations which are present in a Number
         """
@@ -386,7 +403,7 @@ class Wordifier:
         return found_words
 
     @staticmethod
-    def find_all_combinations(query_number):
+    def find_all_combinations(query_number: str) -> list[str]:
         """
         From the query number, find all the combinations of words possible
         """

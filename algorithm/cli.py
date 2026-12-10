@@ -24,14 +24,17 @@ order. --json emits ``{"input", "result"}`` (or ``"results"`` with
 --all) for single runs and a JSON array of those objects for batch
 runs; per-line batch errors become ``{"input", "error"}`` entries.
 """
+from __future__ import annotations
+
 import argparse
 import json
 import sys
+from typing import Any
 
 from algorithm.wordifier import Wordifier
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="wordify",
         description="Wordify a phone number, or convert vanity words back to digits.",
@@ -68,7 +71,7 @@ def build_parser():
     return parser
 
 
-def _load_wordifier(dictionary):
+def _load_wordifier(dictionary: str | None) -> Wordifier:
     wordifier = Wordifier()
     if dictionary:
         wordifier.add_words_to_dictionary(dictionary)
@@ -77,18 +80,20 @@ def _load_wordifier(dictionary):
     return wordifier
 
 
-def _number_entry(wordifier, value, want_all):
+def _number_entry(wordifier: Wordifier, value: str, want_all: bool) -> dict[str, Any]:
     if want_all:
         return {"input": value, "results": wordifier.all_wordifications(value)}
     return {"input": value, "result": wordifier.number_to_words(value)}
 
 
-def _run_batch(args, wordifier):
+def _run_batch(args: argparse.Namespace, wordifier: Wordifier | None) -> int:
     values = []
     for raw in sys.stdin:
         value = raw.strip()
         if value:
             values.append(value)
+    if wordifier is None and not args.words:
+        wordifier = _load_wordifier(args.dictionary)
     entries = []
     any_error = False
     for value in values:
@@ -99,6 +104,7 @@ def _run_batch(args, wordifier):
                 if not args.json:
                     print(result)
             else:
+                assert wordifier is not None  # loaded above for number mode
                 entry = _number_entry(wordifier, value, args.all)
                 entries.append(entry)
                 if not args.json:
@@ -116,7 +122,7 @@ def _run_batch(args, wordifier):
     return 1 if any_error else 0
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     words_mode = args.words is not None

@@ -1,6 +1,8 @@
 """
 Module implements Trie Data structure with methods required
 """
+from __future__ import annotations
+
 
 class TrieNode:
     """
@@ -8,8 +10,8 @@ class TrieNode:
     Stores: array of 26: children Trie Nodes
             bool : whether current node is End of the word
     """
-    def __init__(self):
-        self.children = [None]*26
+    def __init__(self) -> None:
+        self.children: list[TrieNode | None] = [None] * 26
         self.is_end_of_the_word = False
 
 class Trie:
@@ -21,11 +23,11 @@ class Trie:
         search
         search_multi_words
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.root = self.get_new_node()
 
     @staticmethod
-    def char_to_index(character):
+    def char_to_index(character: str) -> int:
         """
         Find index based on character value
         Linear mapping:
@@ -39,13 +41,13 @@ class Trie:
         return index
 
     @staticmethod
-    def get_new_node():
+    def get_new_node() -> TrieNode:
         """
         Generate new Trie Node and initialize
         """
         return TrieNode()
 
-    def insert(self, key):
+    def insert(self, key: str) -> None:
         """
         Insert key value into Trie Data structure
 
@@ -64,12 +66,14 @@ class Trie:
         length = len(key)
         for level in range(length):
             index = self.char_to_index(key[level])
-            if not current_node.children[index]:
-                current_node.children[index] = self.get_new_node()
-            current_node = current_node.children[index]
+            child = current_node.children[index]
+            if child is None:
+                child = self.get_new_node()
+                current_node.children[index] = child
+            current_node = child
         current_node.is_end_of_the_word = True
 
-    def remove(self, key):
+    def remove(self, key: str) -> bool:
         """
         Remove a word from the Trie, returning True if it was present.
 
@@ -89,32 +93,32 @@ class Trie:
             raise ValueError("Cannot remove an empty string from the Trie.")
         for character in key:
             self.char_to_index(character)
-        current_node = self.root
+        current_node: TrieNode | None = self.root
         for index in (self.char_to_index(c) for c in key):
-            if not current_node.children[index]:
+            if current_node is None:
                 return False
             current_node = current_node.children[index]
-        if not current_node.is_end_of_the_word:
+        if current_node is None or not current_node.is_end_of_the_word:
             return False
         current_node.is_end_of_the_word = False
         return True
 
-    def search(self, key):
+    def search(self, key: str) -> bool:
         """
         Search whether key is present in the Trie or not
         Return bool
         """
-        current_node = self.root
+        current_node: TrieNode | None = self.root
         length = len(key)
         for level in range(length):
             index = self.char_to_index(key[level])
-            if not current_node.children[index]:
+            if current_node is None:
                 return False
             current_node = current_node.children[index]
 
         return current_node is not None and current_node.is_end_of_the_word
 
-    def search_multi_words(self, key):
+    def search_multi_words(self, key: str) -> bool:
         """
         Search whether all words in input string is present or not
         Return bool
@@ -137,12 +141,14 @@ class Trie:
         for start in range(length):
             if not reachable[start]:
                 continue
-            current_node = self.root
+            current_node: TrieNode | None = self.root
             for level in range(start, length):
-                index = self.char_to_index(key[level])
-                if not current_node.children[index]:
+                if current_node is None:
                     break
+                index = self.char_to_index(key[level])
                 current_node = current_node.children[index]
+                if current_node is None:
+                    break
                 if current_node.is_end_of_the_word:
                     reachable[level + 1] = True
         return reachable[length]

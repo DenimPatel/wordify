@@ -2,13 +2,15 @@
 """
 utility function to perform string manipulation/conversion/modification
 """
+from __future__ import annotations
+
 import re
 from functools import cache
 from importlib.resources import files as _resource_files
 from pathlib import Path
 
 
-def bundled_data_path(filename):
+def bundled_data_path(filename: str) -> Path:
     """
     Return the path of a data file shipped with the installed
     package (#112): the ``data`` package via importlib.resources
@@ -41,7 +43,7 @@ _NUMBER_TO_CHARACTERS = {
     "9": ("W", "X", "Y", "Z"),
 }
 
-def ensure_str_type(value, name):
+def ensure_str_type(value: str, name: str) -> str:
     """
     Raise TypeError naming the expected str type unless value is str.
     Callers invoke this first, before any re/file work (issue #71).
@@ -51,7 +53,7 @@ def ensure_str_type(value, name):
     return value
 
 @cache
-def _load_string_to_number_mapping(mapping_path):
+def _load_string_to_number_mapping(mapping_path: str) -> dict[str, str]:
     """
     Read and parse the character->number mapping file, cached per
     path (#116): the shipped mapping is a constant, so the file is
@@ -69,14 +71,14 @@ def _load_string_to_number_mapping(mapping_path):
             mapping[str(key)] = str(val)
     return mapping
 
-def read_string_to_number_mapping():
+def read_string_to_number_mapping() -> dict[str, str]:
     """
     return map which maps characters to numbers (a copy of the
     cached mapping, so callers cannot corrupt it: #124/#116)
     """
     return dict(_load_string_to_number_mapping(str(_MAPPING_FILE)))
 
-def remove_non_alpha_numeric(input_string):
+def remove_non_alpha_numeric(input_string: str) -> str:
     """
     return string by removing non alpha numric characters from it
 
@@ -88,7 +90,7 @@ def remove_non_alpha_numeric(input_string):
     ensure_str_type(input_string, "input_string")
     return re.sub(r'\W+', '', input_string)
 
-def string_to_number(text):
+def string_to_number(text: str) -> str:
     """
     return string by replacing characters with corresponding number
     """
@@ -110,7 +112,7 @@ def string_to_number(text):
             ans += char
     return ans
 
-def find_number_to_character_mapping(number):
+def find_number_to_character_mapping(number: str) -> list[str] | None:
     """
     Return correspondence from number to characters
     ex: "4" -> ["G", "H", "I"]
