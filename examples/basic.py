@@ -5,6 +5,13 @@ vanity number ``9878SCHOOL`` <-> ``9878724665``.
 Run from the repository root: ``python examples/basic.py``
 (or ``python run_code.py``, the backwards-compatible shim).
 """
+import sys
+from pathlib import Path
+
+# Allow running straight from a checkout without installing:
+# put the repository root (parent of examples/) on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from algorithm.wordifier import Wordifier
 
 
