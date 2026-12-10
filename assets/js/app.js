@@ -290,6 +290,12 @@ function renderNumberResults(focusAfter) {
       html += '<button type="button" class="copy-btn show-more-btn" id="showMoreResults" data-show-more="1">Show more (' + remaining + ' more)</button>';
     }
   }
+  if (best || others.length > 0) {
+    html += '<div class="export-row">' +
+      '<button type="button" class="copy-btn" data-export="copy-all">Copy all</button>' +
+      '<button type="button" class="copy-btn" data-export="download">Download .txt</button>' +
+      '<button type="button" class="copy-btn" data-export="share">Share</button></div>';
+  }
   numberResult.innerHTML = html;
   if (focusAfter) focusResultRegion(numberResult);
 }
@@ -297,6 +303,7 @@ function renderNumberResults(focusAfter) {
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
+  lastNumberSearch = null;
   updateNumberCounter();
   const value = numberInput.value.trim();
   // Demo-level fast reject (#101): a cleaned length over the shared
@@ -476,7 +483,10 @@ function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
     inputEl.focus();
   });
 }
-wireClear('numberClear', numberInput, numberError, numberResult, updateNumberCounter);
+wireClear('numberClear', numberInput, numberError, numberResult, () => {
+  updateNumberCounter();
+  lastNumberSearch = null;
+});
 wireClear('wordsClear', wordsInput, wordsError, wordsResult);
 
 // One-tap copy for result chips and the Words->Number result (#153).
@@ -486,7 +496,10 @@ wireClear('wordsClear', wordsInput, wordsError, wordsResult);
 // clobbering the result regions. Copied text is the raw data-copy
 // value only (results are alphanumeric by construction).
 const copyStatus = document.getElementById('copyStatus');
-async function copyResultText(text) {
+function announceCopyStatus(message) {
+  if (copyStatus) copyStatus.textContent = message;
+}
+async function copyResultText(text, announcement) {
   let copied = false;
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard &&
@@ -514,10 +527,63 @@ async function copyResultText(text) {
       copied = false;
     }
   }
-  if (copyStatus) {
-    copyStatus.textContent = copied ? 'Copied ' + text : 'Copy failed — select the result text to copy it manually.';
-  }
+  announceCopyStatus(copied
+    ? (announcement || 'Copied ' + text)
+    : 'Copy failed — select the result text to copy it manually.');
   return copied;
+}
+// Full-set export (#172): the searched number as header line, then
+// best match followed by every other match in display order (all of
+// them, not just the rendered page). Text/blob APIs only — results
+// never flow through unescaped innerHTML.
+function numberExportText() {
+  if (!lastNumberSearch) return '';
+  const lines = [lastNumberSearch.query];
+  if (lastNumberSearch.best) lines.push(lastNumberSearch.best);
+  for (const w of lastNumberSearch.others) lines.push(w);
+  return lines.join('\n');
+}
+async function copyAllResults() {
+  if (!lastNumberSearch) { announceCopyStatus('Run a search first.'); return; }
+  await copyResultText(numberExportText(),
+    'Copied all ' + lastNumberSearch.total + ' result(s) for ' + lastNumberSearch.query + '.');
+}
+function downloadNumberResults() {
+  if (!lastNumberSearch) { announceCopyStatus('Run a search first.'); return; }
+  if (typeof Blob === 'undefined' || typeof URL === 'undefined' ||
+      typeof URL.createObjectURL !== 'function') {
+    announceCopyStatus('Download is not available in this browser — use Copy all instead.');
+    return;
+  }
+  const filename = 'wordify-' + lastNumberSearch.query.replace(/[^0-9A-Za-z]/g, '') + '.txt';
+  try {
+    const blob = new Blob([numberExportText()], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(a);
+    if (typeof a.click === 'function') a.click();
+    if (typeof a.remove === 'function') a.remove();
+    if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+    announceCopyStatus('Downloaded ' + filename + '.');
+  } catch (_) {
+    announceCopyStatus('Download failed — use Copy all instead.');
+  }
+}
+async function shareNumberResults() {
+  if (!lastNumberSearch) { announceCopyStatus('Run a search first.'); return; }
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: 'Wordify results', text: numberExportText() });
+      announceCopyStatus('Shared results.');
+    } catch (err) {
+      if (err && err.name === 'AbortError') announceCopyStatus('Sharing cancelled.');
+      else await copyAllResults();
+    }
+  } else {
+    await copyAllResults();
+  }
 }
 function handleResultCopyClick(e) {
   const target = e && e.target;
@@ -531,6 +597,13 @@ function handleResultCopyClick(e) {
       const btn = document.getElementById('showMoreResults');
       if (btn && typeof btn.focus === 'function') btn.focus();
     }
+    return;
+  }
+  // Full-set export actions (#172).
+  if (target.dataset && typeof target.dataset.export === 'string') {
+    if (target.dataset.export === 'copy-all') copyAllResults();
+    else if (target.dataset.export === 'download') downloadNumberResults();
+    else if (target.dataset.export === 'share') shareNumberResults();
     return;
   }
   // No-match recovery (#165): re-run with the suggested suffix.
