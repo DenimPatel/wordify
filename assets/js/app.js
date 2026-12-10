@@ -1129,6 +1129,60 @@ if (contrastToggleBtn) {
   });
 }
 
+// Theme preference (#170): cycles system -> light -> dark by default
+// following prefers-color-scheme, persisted on-device. Manual choices
+// set html[data-theme]; system removes it. aria-pressed marks an
+// explicit (non-system) choice. Independent of high contrast (#202).
+const THEME_KEY = 'wordify.theme.v1';
+const THEME_CYCLE = ['system', 'light', 'dark'];
+const THEME_META_COLORS = { light: '#FAFAF8', dark: '#121412' };
+function applyThemeSetting(theme) {
+  const root = document.documentElement;
+  const mode = THEME_CYCLE.includes(theme) ? theme : 'system';
+  if (root) {
+    if (!root.dataset) root.dataset = {};
+    if (mode === 'system') delete root.dataset.theme;
+    else root.dataset.theme = mode;
+  }
+  const btn = document.getElementById('themeToggle');
+  if (btn) {
+    const label = mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System';
+    btn.textContent = 'Theme: ' + label;
+    btn.setAttribute('aria-label', 'Theme: ' + label.toLowerCase() + ' (click to switch)');
+    btn.setAttribute('aria-pressed', String(mode !== 'system'));
+  }
+  try {
+    const meta = document.querySelector && document.querySelector('meta[name="theme-color"]');
+    const osDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const effectiveDark = mode === 'dark' || (mode === 'system' && osDark);
+    if (meta && typeof meta.setAttribute === 'function') {
+      meta.setAttribute('content', effectiveDark ? THEME_META_COLORS.dark : THEME_META_COLORS.light);
+    }
+  } catch (_) { /* meta sync is best-effort */ }
+}
+function storedTheme() {
+  try {
+    if (typeof localStorage === 'undefined') return 'system';
+    const value = localStorage.getItem(THEME_KEY);
+    return THEME_CYCLE.includes(value) ? value : 'system';
+  } catch (_) {
+    return 'system';
+  }
+}
+applyThemeSetting(storedTheme());
+const themeToggleBtn = document.getElementById('themeToggle');
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const current = root && root.dataset && root.dataset.theme ? root.dataset.theme : 'system';
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(current) + 1) % THEME_CYCLE.length];
+    applyThemeSetting(next);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_KEY, next);
+    } catch (_) { /* storage unavailable: preference lasts this visit */ }
+  });
+}
+
 // Clear/reset buttons (#168): wipe input, error and result, then refocus
 // the input. Buttons are type="button" in markup, so clear never submits.
 function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {

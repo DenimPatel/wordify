@@ -13,6 +13,51 @@
   --maxw: 1080px;
   --shadow: 0 1px 2px rgba(28,28,26,0.04), 0 8px 24px rgba(28,28,26,0.05);
 }
+/* Dark mode (#170): follows prefers-color-scheme; the manual
+   html[data-theme] override wins over the media query. Text pairs
+   pinned >= 4.5:1 by test_dark_mode.py. The high-contrast block
+   below comes later at equal specificity, so HC tokens win when
+   both are active. */
+@media (prefers-color-scheme: dark){
+  html:not([data-theme="light"]){
+    --bg:#121412;--bg-alt:#1B1F1C;--surface:#1E2320;--line:#3A423D;
+    --ink:#F2F4F2;--ink-soft:#D8DCD8;--muted:#A9B3AC;
+    --accent:#1E7A5C;--accent-ink:#CBE9DA;--accent-tint:#234237;
+    --shadow:0 1px 2px rgba(0,0,0,0.4),0 8px 24px rgba(0,0,0,0.45);
+  }
+  html:not([data-theme="light"]) .btn-primary{background:#1E7A5C;color:#fff;}
+  html:not([data-theme="light"]) .contact-box{background:#123B2C;}
+  html:not([data-theme="light"]) .contact-box .btn-primary{color:#123B2C;}
+  html:not([data-theme="light"]) .demo-error,
+  html:not([data-theme="light"]) .batch-error,
+  html:not([data-theme="light"]) .demo-meta.over,
+  html:not([data-theme="light"]) .demo-meta-warn,
+  html:not([data-theme="light"]) .recent-clear:hover{color:#FFA08A;}
+  html:not([data-theme="light"]) .btn-ghost:hover,
+  html:not([data-theme="light"]) .demo-tab:hover{border-color:#4A544E;}
+}
+html[data-theme="dark"]{
+  --bg:#121412;--bg-alt:#1B1F1C;--surface:#1E2320;--line:#3A423D;
+  --ink:#F2F4F2;--ink-soft:#D8DCD8;--muted:#A9B3AC;
+  --accent:#1E7A5C;--accent-ink:#CBE9DA;--accent-tint:#234237;
+  --shadow:0 1px 2px rgba(0,0,0,0.4),0 8px 24px rgba(0,0,0,0.45);
+}
+html[data-theme="dark"] .btn-primary{background:#1E7A5C;color:#fff;}
+html[data-theme="dark"] .contact-box{background:#123B2C;}
+html[data-theme="dark"] .contact-box .btn-primary{color:#123B2C;}
+html[data-theme="dark"] .demo-error,
+html[data-theme="dark"] .batch-error,
+html[data-theme="dark"] .demo-meta.over,
+html[data-theme="dark"] .demo-meta-warn,
+html[data-theme="dark"] .recent-clear:hover{color:#FFA08A;}
+html[data-theme="dark"] .btn-ghost:hover,
+html[data-theme="dark"] .demo-tab:hover{border-color:#4A544E;}
+html[data-theme="light"]{
+  --bg:#FAFAF8;--bg-alt:#F1F0EB;--surface:#FFFFFF;--line:#E6E4DC;
+  --ink:#1C1C1A;--ink-soft:#4A4A46;--muted:#66665F;
+  --accent:#1F6F5C;--accent-ink:#143F35;--accent-tint:#E7F1EE;
+  --shadow:0 1px 2px rgba(28,28,26,0.04),0 8px 24px rgba(28,28,26,0.05);
+}
 /* High contrast (#202): token set exceeding AA (all text pairs >= 7:1,
    pinned by test_high_contrast.py). Independent of the light/dark
    theme tokens; forced-colors mode (#148) still wins at UA level. */
