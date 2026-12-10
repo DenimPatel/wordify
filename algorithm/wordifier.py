@@ -115,21 +115,30 @@ class Wordifier:
         # ASCII digits only: str.isdigit() would accept unicode digits
         # (e.g. '٩', '²', '９'), and letters/'_' survive cleaning too.
         # Checked first, mirroring wordifier.js _isValidQuery (#113).
-        if any(not ("0" <= char <= "9") for char in number_query):
-            raise ValueError(
-                "Number must contain digits only; letters and other "
-                "non-digit characters are not allowed.")
+        # Messages keep their historical prefixes and append the
+        # cleaned value / offending position (#185), with identical
+        # detail format in the JS port.
+        for index, char in enumerate(number_query):
+            if not ("0" <= char <= "9"):
+                raise ValueError(
+                    "Number must contain digits only; letters and other "
+                    f"non-digit characters are not allowed. (found {char!r} "
+                    f"at cleaned position {index + 1} of {number_query!r})")
         if len(number_query) < 3:
             raise ValueError(
-                "Number must clean to at least 3 characters to wordify.")
+                "Number must clean to at least 3 characters to wordify."
+                f" (cleaned {number_query!r} has length {len(number_query)})")
         if len(number_query) > MAX_NUMBER_LENGTH:
             raise ValueError(
                 f"Number must clean to at most {MAX_NUMBER_LENGTH} "
-                "characters to wordify.")
-        number_query = number_query[2:]
-        if "0" in number_query or "1" in number_query:
-            raise ValueError(
-                "Digits after the first two cannot contain 0 or 1.")
+                "characters to wordify."
+                f" (cleaned {number_query!r} has length {len(number_query)})")
+        for index in range(2, len(number_query)):
+            if number_query[index] in "01":
+                raise ValueError(
+                    "Digits after the first two cannot contain 0 or 1."
+                    f" (found {number_query[index]!r} at cleaned position "
+                    f"{index + 1} of {number_query!r})")
         return True
 
     def all_wordifications(self, number, output_case="upper"):

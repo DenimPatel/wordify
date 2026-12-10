@@ -289,4 +289,21 @@ assert.strictEqual(Wordifier.wordsToNumber('803-308-hello'), '803-308-43556');
     /digits_only must be a boolean\./);
 }
 
+// #185: enriched validation messages (historical prefixes preserved,
+// cleaned value / offending position appended). Mirrors
+// test/test_clearer_errors.py (Python prefixes for length/0-1 are
+// textually identical; the digits-only prefix is port-specific).
+{
+  expectWordifierError('short cleaned detail', () =>
+    wordifier.numberToWords('98'), /at least 3 characters.*\(cleaned '98' has length 2\)/);
+  expectWordifierError('long cleaned detail', () =>
+    wordifier.numberToWords('98787246651234'), /at most 13 characters.*has length 14/);
+  expectWordifierError('0/1 position detail', () =>
+    wordifier.numberToWords('9871054665'),
+    /cannot contain 0 or 1\..*\(found '1' at cleaned position 4 of '9871054665'\)/);
+  expectWordifierError('non-digit position detail', () =>
+    wordifier.numberToWords('98a72'),
+    /digits only.*\(found 'a' at cleaned position 3 of '98a72'\)/);
+}
+
 console.log(`PASS all JS/Python parity fixtures (${words.length} dictionary words loaded)`);
