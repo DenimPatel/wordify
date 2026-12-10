@@ -59,6 +59,15 @@ over http as above, or use the live demo linked at the top of this file.
 
 ## Usage
 
+60-second quickstart:
+
+1. Set up the checkout as in *Local setup and runbook* above
+   (`python3 -m venv .venv`, then `.venv/bin/pip install -r requirements.txt`),
+   or `pip install .` from a clone for package-only use.
+2. Run the snippet below (or `.venv/bin/python run_code.py`).
+3. Serve the demo with `python3 -m http.server --bind 127.0.0.1 8001`
+   and open <http://127.0.0.1:8001/>.
+
 Note: the snippet uses the one-call `Wordifier.with_bundled_dictionary()`
 factory (#176), which loads the dictionary bundled as package data
 (resolving `data/google_10000_medium.txt` via the installed package), so it
@@ -92,6 +101,28 @@ Number to words: Query:  9878724665 Response:  9878SCHOOL
 All wordification for Number:  9878724665
 ['98STRAIN65', '987TRAIN65', '9878SCHOOL'] 
 ```
+
+### Input behaviour at a glance
+
+| Input | `number_to_words` / `all_wordifications` | `words_to_number` |
+|---|---|---|
+| `(987) 872-4665` | Punctuation/whitespace cleaned first, then treated as `9878724665` | Letters become keypad digits; digits, spaces and `()-.` pass through (`18-SUPPORT` → `18-7877678`) |
+| Cleaned length | Must be 3–13 digits; shorter/longer raises `ValueError` | Unbounded (linear scan, no length cap) |
+| Letters in a number input | Raises `ValueError` (digits only) | — |
+| `0`/`1` after the first two digits | Raises `ValueError` (`555-0100` is rejected) | Typed `0`/`1` digits pass through unchanged |
+| First two digits | Always kept as prefix, never wordified | Converted like any other character |
+| Valid but no dictionary match | Returns `''` / `[]` (not an error) | n/a |
+| Multiple matches | `number_to_words` keeps the longest word (later candidate wins a tie); `all_wordifications` lists every match in generation order | n/a |
+| Empty string | Raises `ValueError` | Raises `ValueError` |
+| Non-ASCII letter (`café`) | Cleaned to digits-only check first, then rejected | Raises `ValueError` naming the character |
+| Non-string input | Raises `TypeError` | Raises `TypeError` |
+
+Custom dictionary files (`add_words_to_dictionary`): one word per
+line, only the first token of each line is used, words must be
+lowercase `a`–`z`, and loading is atomic — an invalid token raises
+`ValueError` and leaves the dictionary unchanged. The bundled
+dictionary loads 5459 unique words.
+
 ## Assumptions:
 - For `number_to_words` / `all_wordifications`, after punctuation is removed, the cleaned number must be 3 to 13 digits long (`MAX_NUMBER_LENGTH = 13` in `algorithm/wordifier.py` is the enforced maximum). Inputs cleaning to fewer than 3 or more than 13 characters, or containing non-digit characters, raise `ValueError` immediately instead of hanging, since combination generation grows exponentially.
 - The first two digits are kept as an area/prefix code and never wordified; the remaining digits can't include 0 or 1 (such inputs raise `ValueError`).

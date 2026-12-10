@@ -200,11 +200,16 @@ async function submit(getEl, formId, inputId, value) {
 
   // #69: non-ASCII letters in Words -> Number show the friendly
   // Unsupported-character error (not '223é') and clear stale result.
-  for (const [bad, ch] of [['café', 'é'], ['É', 'É'], ['naïve', 'ï']]) {
+  // #175: the result region now holds only the ASCII preview chip
+  // (no converted pass-through markup), still clearing stale content.
+  for (const [bad, ch, stripped] of [['café', 'é', 'cafe'], ['É', 'É', 'E'], ['naïve', 'ï', 'naive']]) {
     getEl('wordsResult').innerHTML = 'STALE';
     await submit(getEl, 'wordsForm', 'wordsInput', bad);
-    check('words non-ascii ' + bad + ': result cleared, no pass-through',
-      getEl('wordsResult').innerHTML === '' && !getEl('wordsResult').innerHTML.includes('223'),
+    check('words non-ascii ' + bad + ': preview chip only, no pass-through',
+      getEl('wordsResult').innerHTML.startsWith('<button') &&
+      getEl('wordsResult').innerHTML.includes('data-ascii-value="' + stripped + '"') &&
+      !getEl('wordsResult').innerHTML.includes('223é') &&
+      !getEl('wordsResult').innerHTML.includes('result-number'),
       JSON.stringify(getEl('wordsResult').innerHTML));
     check('words non-ascii ' + bad + ': Unsupported error naming char',
       getEl('wordsError').classList.contains('visible') &&

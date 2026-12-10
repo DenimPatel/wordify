@@ -120,6 +120,14 @@ function loadDictionary() {
       const trie = new Trie();
       words.forEach(word => trie.insert(word));
       wordifier = new Wordifier(trie);
+      // Loaded-count trust signal (#194): derived from the payload
+      // (unique words), never hard-coded, so it cannot drift.
+      const dictionaryStatus = document.getElementById('dictionaryStatus');
+      if (dictionaryStatus) {
+        const uniqueCount = new Set(words).size;
+        dictionaryStatus.textContent = 'Built-in dictionary: ' + uniqueCount +
+          ' unique word' + (uniqueCount === 1 ? '' : 's') + ' loaded.';
+      }
       hideDictionaryRetry();
       const numberErrorEl = document.getElementById('numberError');
       if (numberErrorEl && numberErrorEl.textContent === DICTIONARY_LOAD_ERROR) {
@@ -238,9 +246,72 @@ function updateNumberCounter() {
 numberInput.addEventListener('input', updateNumberCounter);
 updateNumberCounter();
 
+// Busy state (#155): while awaiting the dictionary or searching,
+// the submit button disables with visible status text and the result
+// region carries aria-busy. Cleared on every exit path of the Number
+// handler below (success, empty, no-match, error, dictionary failure).
+const numberSubmitBtn = document.getElementById('numberSubmit');
+function setNumberBusy(busy, label) {
+  if (numberSubmitBtn) {
+    numberSubmitBtn.disabled = busy;
+    numberSubmitBtn.textContent = busy ? label : 'Wordify';
+  }
+  if (busy) {
+    numberResult.setAttribute('aria-busy', 'true');
+  } else if (typeof numberResult.removeAttribute === 'function') {
+    numberResult.removeAttribute('aria-busy');
+  } else if (numberResult.attrs) {
+    delete numberResult.attrs['aria-busy'];
+  }
+}
+function clearNumberBusy() { setNumberBusy(false); }
+
+// After an explicit submit, land focus on the result region (#169) so
+// keyboard/screen-reader users meet the answer instead of hunting for
+// it. Submit-only by design: live-typing paths must never call this.
+function focusResultRegion(resultEl) {
+  if (resultEl && typeof resultEl.focus === 'function') resultEl.focus();
+}
+
+// Paginated All-results rendering (#200): the full match list is kept
+// in memory but only the first page paints, so many-match numbers do
+// not jank low-end phones with hundreds of chips. Count label and
+// screen-reader summary always report the full total.
+const RESULTS_PAGE_SIZE = 20;
+let lastNumberSearch = null;
+let shownOthersCount = 0;
+function renderNumberResults(focusAfter) {
+  if (!lastNumberSearch) return;
+  const best = lastNumberSearch.best;
+  const others = lastNumberSearch.others;
+  let html = '<span class="visually-hidden">' + lastNumberSearch.total + ' ' +
+    (lastNumberSearch.total === 1 ? 'wordification' : 'wordifications') + ' found.</span>';
+  if (best) {
+    html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
+  }
+  if (others.length > 0) {
+    html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
+    const visible = others.slice(0, shownOthersCount);
+    html += `<div class="all-results">${visible.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
+    const remaining = others.length - visible.length;
+    if (remaining > 0) {
+      html += '<button type="button" class="copy-btn show-more-btn" id="showMoreResults" data-show-more="1">Show more (' + remaining + ' more)</button>';
+    }
+  }
+  if (best || others.length > 0) {
+    html += '<div class="export-row">' +
+      '<button type="button" class="copy-btn" data-export="copy-all">Copy all</button>' +
+      '<button type="button" class="copy-btn" data-export="download">Download .txt</button>' +
+      '<button type="button" class="copy-btn" data-export="share">Share</button></div>';
+  }
+  numberResult.innerHTML = html;
+  if (focusAfter) focusResultRegion(numberResult);
+}
+
 numberForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError(numberError);
+  lastNumberSearch = null;
   updateNumberCounter();
   const value = numberInput.value.trim();
   // Demo-level fast reject (#101): a cleaned length over the shared
@@ -263,12 +334,15 @@ numberForm.addEventListener('submit', async (e) => {
     showError(numberError, 'Number must clean to at most ' + MAX_NUMBER_LENGTH + ' characters to wordify.');
     return;
   }
+  setNumberBusy(true, 'Loading dictionary…');
   await dictionaryReady;
   if (!wordifier) {
+    clearNumberBusy();
     showError(numberError, DICTIONARY_LOAD_ERROR);
     return;
   }
   if (!value) {
+    clearNumberBusy();
     numberResult.innerHTML = '';
     showError(numberError, 'Please enter a phone number.');
     return;
@@ -289,22 +363,19 @@ numberForm.addEventListener('submit', async (e) => {
       } else if (candidate) {
         recovery = ' <span class="demo-result-hint">Its last 7 digits also contain 0 or 1 after the first two digits — try a shorter number or change digits after the first two.</span>';
       }
-      numberResult.innerHTML = '<p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
+      numberResult.innerHTML = '<span class="visually-hidden">No wordifications found.</span><p class="demo-result-empty">No wordification found for this number — all starting positions were checked. Try another one.' + recovery + '</p>';
+      clearNumberBusy();
+      focusResultRegion(numberResult);
       return;
     }
-    let html = '';
-    if (best) {
-      html += `<div class="best-match-label">Best match</div><div class="best-match">${escapeHtml(best)}</div><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-words" data-value="${escapeHtml(best)}">Convert this</button>`;
-    }
-    // Best match is shown once above (#80): exclude it from All so
-    // the All count equals the number of chips rendered.
+    // Best match is shown once above (#80): exclude it from All.
     const others = best ? unique.filter(w => w !== best) : unique;
-    if (others.length > 0) {
-      html += `<div class="best-match-label" style="margin-top:24px;">All wordifications (${others.length})</div>`;
-      html += `<div class="all-results">${others.map(w => `<span class="chip">${escapeHtml(w)}</span><button type="button" class="copy-btn" data-copy="${escapeHtml(w)}" aria-label="Copy ${escapeHtml(w)}">Copy</button>`).join('')}</div>`;
-    }
-    numberResult.innerHTML = html;
+    lastNumberSearch = { query: value, best: best || '', others, total: unique.length };
+    shownOthersCount = Math.min(RESULTS_PAGE_SIZE, others.length);
+    renderNumberResults(true);
+    clearNumberBusy();
   } catch (err) {
+    clearNumberBusy();
     if (err instanceof WordifierError) {
       showError(numberError, err.message || NUMBER_INPUT_ERROR);
     } else {
@@ -320,6 +391,22 @@ const wordsForm = document.getElementById('wordsForm');
 const wordsInput = document.getElementById('wordsInput');
 const wordsResult = document.getElementById('wordsResult');
 const wordsError = document.getElementById('wordsError');
+
+// Demo-only ASCII preview (#175): NFD-strip diacritics so an accented
+// entry like 'café' can be retried as 'cafe'. Library behaviour is
+// unchanged — stringToNumber still rejects the accented input with
+// the same WordifierError (parity fixtures cover that); characters
+// with no decomposition (ø, æ) simply yield no preview.
+function asciiPreviewFor(value) {
+  if (typeof value.normalize !== 'function') return null;
+  const stripped = value.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if (stripped === value || !/[A-Za-z]/.test(stripped)) return null;
+  try {
+    return { stripped, converted: Wordifier.wordsToNumber(stripped) };
+  } catch (_) {
+    return null;
+  }
+}
 
 wordsForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -380,17 +467,25 @@ wordsForm.addEventListener('submit', async (e) => {
       const numberHtml = digitsOnly.length >= 3
         ? '<a class="result-number" href="tel:' + escapeHtml(telDigits) + '" aria-label="Call ' + escapeHtml(displayNumber) + '">' + escapeHtml(displayNumber) + '</a>'
         : '<div class="result-number">' + escapeHtml(displayNumber) + '</div>';
-      wordsResult.innerHTML = `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
+      wordsResult.innerHTML = '<span class="visually-hidden">Converted to ' + escapeHtml(digitsOnly) + '.</span>' + `<div class="best-match-label">Phone number</div>${numberHtml}<button type="button" class="copy-btn" data-copy="${escapeHtml(digitsOnly)}" aria-label="Copy ${escapeHtml(digitsOnly)}">Copy</button><button type="button" class="copy-btn transfer-btn" data-transfer-target="panel-number" data-value="${escapeHtml(digitsOnly)}">Wordify this</button>`;
+      focusResultRegion(wordsResult);
     } catch (err) {
       // #69: non-ASCII letters now raise from wordsToNumber; show the
       // friendly WordifierError message instead of an uncaught throw.
+      // #175: offer a one-click ASCII preview chip when stripping
+      // diacritics yields a supported spelling.
+      let previewHtml = '';
       if (err instanceof WordifierError) {
         showError(wordsError, err.message || 'Please enter a word or number.');
+        const preview = asciiPreviewFor(value);
+        if (preview) {
+          previewHtml = '<button type="button" class="copy-btn ascii-preview-btn" data-ascii-value="' + escapeHtml(preview.stripped) + '">Try ' + escapeHtml(preview.stripped) + ' → ' + escapeHtml(preview.converted) + '</button>';
+        }
       } else {
         console.error(err);
         showError(wordsError, 'Please enter a word or number.');
       }
-      wordsResult.innerHTML = '';
+      wordsResult.innerHTML = previewHtml;
     }
   } catch (err) {
     // Backstop (#76 criterion 2): nothing in this handler — value
@@ -419,7 +514,10 @@ function wireClear(buttonId, inputEl, errorEl, resultEl, afterClear) {
     inputEl.focus();
   });
 }
-wireClear('numberClear', numberInput, numberError, numberResult, updateNumberCounter);
+wireClear('numberClear', numberInput, numberError, numberResult, () => {
+  updateNumberCounter();
+  lastNumberSearch = null;
+});
 wireClear('wordsClear', wordsInput, wordsError, wordsResult);
 
 // One-tap copy for result chips and the Words->Number result (#153).
@@ -429,7 +527,10 @@ wireClear('wordsClear', wordsInput, wordsError, wordsResult);
 // clobbering the result regions. Copied text is the raw data-copy
 // value only (results are alphanumeric by construction).
 const copyStatus = document.getElementById('copyStatus');
-async function copyResultText(text) {
+function announceCopyStatus(message) {
+  if (copyStatus) copyStatus.textContent = message;
+}
+async function copyResultText(text, announcement) {
   let copied = false;
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard &&
@@ -457,14 +558,95 @@ async function copyResultText(text) {
       copied = false;
     }
   }
-  if (copyStatus) {
-    copyStatus.textContent = copied ? 'Copied ' + text : 'Copy failed — select the result text to copy it manually.';
-  }
+  announceCopyStatus(copied
+    ? (announcement || 'Copied ' + text)
+    : 'Copy failed — select the result text to copy it manually.');
   return copied;
+}
+// Full-set export (#172): the searched number as header line, then
+// best match followed by every other match in display order (all of
+// them, not just the rendered page). Text/blob APIs only — results
+// never flow through unescaped innerHTML.
+function numberExportText() {
+  if (!lastNumberSearch) return '';
+  const lines = [lastNumberSearch.query];
+  if (lastNumberSearch.best) lines.push(lastNumberSearch.best);
+  for (const w of lastNumberSearch.others) lines.push(w);
+  return lines.join('\n');
+}
+async function copyAllResults() {
+  if (!lastNumberSearch) { announceCopyStatus('Run a search first.'); return; }
+  await copyResultText(numberExportText(),
+    'Copied all ' + lastNumberSearch.total + ' result(s) for ' + lastNumberSearch.query + '.');
+}
+function downloadNumberResults() {
+  if (!lastNumberSearch) { announceCopyStatus('Run a search first.'); return; }
+  if (typeof Blob === 'undefined' || typeof URL === 'undefined' ||
+      typeof URL.createObjectURL !== 'function') {
+    announceCopyStatus('Download is not available in this browser — use Copy all instead.');
+    return;
+  }
+  const filename = 'wordify-' + lastNumberSearch.query.replace(/[^0-9A-Za-z]/g, '') + '.txt';
+  try {
+    const blob = new Blob([numberExportText()], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(a);
+    if (typeof a.click === 'function') a.click();
+    if (typeof a.remove === 'function') a.remove();
+    if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+    announceCopyStatus('Downloaded ' + filename + '.');
+  } catch (_) {
+    announceCopyStatus('Download failed — use Copy all instead.');
+  }
+}
+async function shareNumberResults() {
+  if (!lastNumberSearch) { announceCopyStatus('Run a search first.'); return; }
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: 'Wordify results', text: numberExportText() });
+      announceCopyStatus('Shared results.');
+    } catch (err) {
+      if (err && err.name === 'AbortError') announceCopyStatus('Sharing cancelled.');
+      else await copyAllResults();
+    }
+  } else {
+    await copyAllResults();
+  }
 }
 function handleResultCopyClick(e) {
   const target = e && e.target;
   if (!target) return;
+  // ASCII preview chip (#175): retry the stripped spelling untouched.
+  if (target.dataset && typeof target.dataset.asciiValue === 'string') {
+    wordsInput.value = target.dataset.asciiValue;
+    clearError(wordsError);
+    if (typeof wordsForm.requestSubmit === 'function') wordsForm.requestSubmit();
+    else if (typeof wordsForm.dispatchEvent === 'function') {
+      wordsForm.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+    return;
+  }
+  // Paginated results (#200): paint the next page, keep focus on the
+  // (re-created) Show more button while more remain.
+  if (target.dataset && typeof target.dataset.showMore === 'string') {
+    if (lastNumberSearch) {
+      shownOthersCount = Math.min(lastNumberSearch.others.length, shownOthersCount + RESULTS_PAGE_SIZE);
+      renderNumberResults(false);
+      const btn = document.getElementById('showMoreResults');
+      if (btn && typeof btn.focus === 'function') btn.focus();
+    }
+    return;
+  }
+  // Full-set export actions (#172).
+  if (target.dataset && typeof target.dataset.export === 'string') {
+    if (target.dataset.export === 'copy-all') copyAllResults();
+    else if (target.dataset.export === 'download') downloadNumberResults();
+    else if (target.dataset.export === 'share') shareNumberResults();
+    return;
+  }
   // No-match recovery (#165): re-run with the suggested suffix.
   if (target.dataset && typeof target.dataset.retryValue === 'string') {
     numberInput.value = target.dataset.retryValue;
@@ -524,6 +706,37 @@ document.querySelectorAll('.example-chip').forEach(chip => {
     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
   });
 });
+
+// Hero example + Surprise-me pickers (#174): seed each panel from a
+// curated pool. Every number-pool entry is verified to produce at
+// least one wordification with the bundled dictionary (see
+// test_app_surprise_pool.py); words-pool entries always convert.
+const SURPRISE_NUMBERS = ['9878724665', '5574992', '7274686', '2327753', '6366843', '48484827'];
+const SURPRISE_WORDS = ['9878SCHOOL', '55PIZZA', '55PARTY', '24BOOKS', '37DREAM', '93WORLD'];
+function runDemoValue(inputEl, formEl, value) {
+  inputEl.value = value;
+  if (typeof formEl.requestSubmit === 'function') formEl.requestSubmit();
+  else if (typeof formEl.dispatchEvent === 'function') {
+    formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+}
+const heroExample = document.getElementById('heroExample');
+if (heroExample) {
+  heroExample.addEventListener('click', () => {
+    const tab = demoTabs.find(t => t.dataset && t.dataset.target === 'panel-number');
+    if (tab) activateDemoTab(tab);
+    runDemoValue(numberInput, numberForm, '9878724665');
+  });
+}
+function wireSurprise(buttonId, pool, inputEl, formEl) {
+  const btn = document.getElementById(buttonId);
+  if (!btn || !pool.length) return;
+  btn.addEventListener('click', () => {
+    runDemoValue(inputEl, formEl, pool[Math.floor(Math.random() * pool.length)]);
+  });
+}
+wireSurprise('numberSurprise', SURPRISE_NUMBERS, numberInput, numberForm);
+wireSurprise('wordsSurprise', SURPRISE_WORDS, wordsInput, wordsForm);
 
 // trie search animation
 (function () {
