@@ -87,32 +87,60 @@ const DICTIONARY_LOAD_ERROR = isFileProtocol
   : 'Dictionary failed to load. Please refresh and try again.';
 const NUMBER_INPUT_ERROR = 'Please enter a valid phone number using digits only (0 or 1 are not allowed after the first two digits).';
 // Deferred so showError/ERROR_INPUTS below are initialized when it runs.
-const dictionaryReady = isFileProtocol
-  ? Promise.resolve().then(() => {
+// Extracted as loadDictionary() (#159) so the Number panel can retry a
+// failed fetch in place instead of requiring a page reload; the retry
+// button stays hidden under file://, where re-fetching can never help.
+function showDictionaryRetry() {
+  const btn = document.getElementById('dictionaryRetry');
+  if (btn && !isFileProtocol) btn.hidden = false;
+}
+function hideDictionaryRetry() {
+  const btn = document.getElementById('dictionaryRetry');
+  if (btn) btn.hidden = true;
+}
+function loadDictionary() {
+  if (isFileProtocol) {
+    return Promise.resolve().then(() => {
       showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
       showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
+    });
+  }
+  return fetch('data/words.json')
+    .then(res => {
+      if (!res.ok) {
+        throw new Error('Failed to load dictionary: HTTP ' + res.status);
+      }
+      return res.json();
     })
-  : fetch('data/words.json')
-      .then(res => {
-        if (!res.ok) {
-          throw new Error('Failed to load dictionary: HTTP ' + res.status);
-        }
-        return res.json();
-      })
-      .then(words => {
-        if (!Array.isArray(words) || words.length === 0 ||
-            !words.every(word => typeof word === 'string' && /^[a-z]+$/.test(word))) {
-          throw new Error('Failed to load dictionary: unexpected payload');
-        }
-        const trie = new Trie();
-        words.forEach(word => trie.insert(word));
-        wordifier = new Wordifier(trie);
-      })
-      .catch(err => {
-        console.error('Failed to load dictionary', err);
-        showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
-        showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
-      });
+    .then(words => {
+      if (!Array.isArray(words) || words.length === 0 ||
+          !words.every(word => typeof word === 'string' && /^[a-z]+$/.test(word))) {
+        throw new Error('Failed to load dictionary: unexpected payload');
+      }
+      const trie = new Trie();
+      words.forEach(word => trie.insert(word));
+      wordifier = new Wordifier(trie);
+      hideDictionaryRetry();
+      const numberErrorEl = document.getElementById('numberError');
+      if (numberErrorEl && numberErrorEl.textContent === DICTIONARY_LOAD_ERROR) {
+        clearError(numberErrorEl);
+      }
+    })
+    .catch(err => {
+      console.error('Failed to load dictionary', err);
+      showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
+      showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
+      showDictionaryRetry();
+    });
+}
+let dictionaryReady = loadDictionary();
+const dictionaryRetryBtn = document.getElementById('dictionaryRetry');
+if (dictionaryRetryBtn) {
+  dictionaryRetryBtn.addEventListener('click', () => {
+    wordifier = null;
+    dictionaryReady = loadDictionary();
+  });
+}
 
 // Each error element belongs to one input; showing an error marks that
 // input aria-invalid and links hint + error via aria-describedby (#84).
