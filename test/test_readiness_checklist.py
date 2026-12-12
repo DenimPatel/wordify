@@ -22,6 +22,6 @@ def test_no_fake_availability_claim():
 
 
 def test_readme_assumptions_consistent():
-    readme = (ROOT / "README.MD").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "does not reserve, register, or check availability" in readme
     assert "not legal advice" in readme

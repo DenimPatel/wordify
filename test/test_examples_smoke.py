@@ -38,7 +38,7 @@ def test_error_handling_example():
 
 
 def test_readme_links_examples():
-    readme = (ROOT / "README.MD").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for script in ("examples/basic.py", "examples/custom_dictionary.py",
                    "examples/batch_csv.py", "examples/error_handling.py"):
         assert script in readme, script

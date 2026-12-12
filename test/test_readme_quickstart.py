@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "README.MD"
+README = ROOT / "README.md"
 
 
 def test_quickstart_and_matrix_present():
