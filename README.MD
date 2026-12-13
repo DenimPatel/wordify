@@ -188,7 +188,7 @@ Examples (run from the repository root, no install needed):
 ## Contributing
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
-Please make sure to update tests as appropriate.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, running the tests, the Python/JavaScript parity rule, dictionary rules and the PR checklist.
 
 Contributors and AI coding agents: read [`AGENTS.md`](AGENTS.md) first — it documents the architecture (Python library + JS demo port), the hard invariants (Python/JS parity, dictionary sync, cwd-independent packaged data, the 95% coverage gate, demo output escaping), the exact setup/test/deploy commands, and the known traps. `improve.md` holds the autonomous improvement loop's process prompt and defers to `AGENTS.md` on code facts.
 
