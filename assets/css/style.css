@@ -483,3 +483,8 @@ html[data-text-size="large"] .result-number{font-size:25px;}
 html[data-text-size="large"] .btn{font-size:16px;}
 html[data-text-size="large"] .faq-item p,
 html[data-text-size="large"] .how-card p{font-size:16px;}
+
+@media (forced-colors: active){
+  .menu-btn{border:1px solid ButtonText;}
+  .menu-btn span{background:CanvasText;}
+}
