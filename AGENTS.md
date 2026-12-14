@@ -55,6 +55,7 @@ in the same change, and say so explicitly.
 | Path | Responsibility |
 |---|---|
 | `algorithm/wordifier.py` | `Wordifier` class: validation, combination generation, dictionary checking; `MAX_NUMBER_LENGTH = 13` |
+| `algorithm/cli.py` | Console-script entry point (`wordify` = `algorithm.cli:main`; also `python -m algorithm.cli`): `build_parser()`/`main(argv=None) -> int`; NUMBER/`--words`/`--stdin` modes with `--all`/`--dictionary`/`--json`; exit 0 success / 1 runtime error / 2 usage error (see §4) |
 | `algorithm/dictionary.py` | `Dictionary`: wraps a `Trie`; txt loading (atomic, deduplicating), single-word insert, `len()` = unique-word count |
 | `algorithm/trie.py` | `Trie`/`TrieNode`: fixed 26-child nodes, `'a'`–`'z'` only; `search_multi_words` is an iterative DP |
 | `utils/utils.py` | Shared helpers: `bundled_data_path()`, digit↔character mapping (cached), `string_to_number()`, `remove_non_alpha_numeric()`, `ensure_str_type()` |
@@ -187,11 +188,24 @@ hacks in library code. (The one `sys.path` insertion in
 | `number_to_words(number: str) -> str` | Best (longest-word) wordification, or `''` if none. `TypeError` if `number` is not `str`; `ValueError` for non-digit cleaned input, length <3 or >13, or `0`/`1` after digit 2 |
 | `all_wordifications(number: str) -> list[str]` | Every wordification in generation order, or `[]` if none. Same errors |
 | `words_to_number(query_string: str) -> str` (static) | Letter→digit conversion, unbounded. `TypeError` if not `str`; `ValueError` if empty or contains a non-ASCII letter |
+| `ranked_wordifications(number: str, limit: int \| None = None, min_word_length: int = 1) -> list[str]` | Opt-in ranked list over `all_wordifications()`: duplicates removed (first occurrence kept), results with matched-word length < `min_word_length` filtered out, stable sort by matched-word length descending (generation order breaks ties — unlike `number_to_words`' later-wins), truncated to `limit`. `[]` if none/filtered out. `TypeError` if `number` is not `str`, or `limit`/`min_word_length` is a bool/non-`int`; `ValueError` if `limit` < 1 or `min_word_length` < 1; same `ValueError` validation as `all_wordifications` for the cleaned number |
+| `explain_wordification(number: str) -> dict \| None` | `None` if no wordification exists; otherwise a dict describing the `number_to_words` winner (including its later-candidate tie-break) with keys `input` (as passed), `cleaned`, `prefix`, `word`, `segments` (dictionary segmentation of the matched word, longest-first), `suffix`, `matched_length`, and `result`. `TypeError` if `number` is not `str`; same `ValueError` validation as `number_to_words` |
+| `wordify_many(numbers: Iterable[str], collect_errors: bool = False) -> list[str \| None]` | Best wordification per number, in input order, reusing this (already-loaded) instance — loads nothing itself. A valid number with no match yields `''` (not `None`); empty iterable yields `[]`. `TypeError` if `numbers` is a bare `str`/`bytes` or not iterable. Default (`collect_errors=False`) is fail-fast: the first invalid item raises its usual `TypeError`/`ValueError` (via `number_to_words`) and no partial list is returned; with `collect_errors=True` invalid items yield `None` in place and processing continues |
+| `with_bundled_dictionary()` (classmethod) | Return a ready-to-use `Wordifier` with the bundled dictionary already loaded (cwd-independent, via `bundled_data_path()`). The plain `Wordifier()` constructor keeps its empty-dictionary default; this is the documented one-call common path |
 | `load_bundled_dictionary()` | Load the packaged `google_10000_medium.txt` (cwd-independent) |
 | `add_words_to_dictionary(filename)` | Load a txt wordlist (see §3.3; bundled-basename fallback) |
 | `add_single_word_to_dictionary(word)` | Insert one word (`TypeError`/`ValueError` rules as in §3.3) |
 | `check_words_against_dictionary(combinations)` | Filter combinations to those fully segmentable into dictionary words |
 | `find_all_combinations(query_number)` (static) | All letter combinations of a digit string; `ValueError` on empty/non-digit/`0`/`1` |
+
+### CLI (`algorithm.cli`)
+
+Console entry point: `wordify = "algorithm.cli:main"` in `pyproject.toml`, also runnable as `python -m algorithm.cli`. Number mode wordifies with the bundled dictionary unless `--dictionary PATH` gives a custom txt wordlist; words mode is the static `words_to_number` conversion and needs no dictionary.
+
+| Entry point | Behavior / errors |
+|---|---|
+| `build_parser() -> argparse.ArgumentParser` | Parser for `wordify`: optional positional `NUMBER`, `--words [WORDS]`, `--all` (number mode only, every wordification one per line), `--dictionary PATH`, `--stdin` (one value per line, blank lines skipped, order preserved), and `--json` |
+| `main(argv: list[str] \| None = None) -> int` | Returns `0` on success (a valid number with no match prints nothing in single text mode and exits `0`; in batch text mode it prints an empty line so output lines stay aligned), `1` on runtime errors (invalid input / unreadable dictionary: friendly `error: ...` on stderr, no traceback; in batch mode remaining lines still process and the final exit is `1` if any line failed); usage errors exit `2` via argparse (`parser.error`, i.e. `SystemExit`, not a return value). `--json` emits `{"input", "result"}` (or `"results"` with `--all`) for single runs and a JSON array of those objects for batch runs; per-line batch errors become `{"input", "error"}` entries |
 
 Supporting public surface: `algorithm.dictionary.Dictionary`
 (`__len__`, `add_single_word`, `add_to_dictionary_from_txt`, `search`,
@@ -200,8 +214,12 @@ Supporting public surface: `algorithm.dictionary.Dictionary`
 (`bundled_data_path`, `ensure_str_type`, `remove_non_alpha_numeric`,
 `string_to_number`, `find_number_to_character_mapping`,
 `read_string_to_number_mapping`). `ensure_str_type(value, name)` is the
-first call in every public entry point: it raises `TypeError` naming the
-parameter and the actual type before any other work.
+first call in the single-string entry points (`number_to_words`,
+`all_wordifications`, `ranked_wordifications`, `explain_wordification`,
+`words_to_number`): it raises `TypeError` naming the parameter and the
+actual type before any other work. (`wordify_many` instead rejects a
+bare string/`bytes` or a non-iterable up front, then delegates per item
+to `number_to_words`, which applies `ensure_str_type` to each item.)
 
 ### JavaScript (`assets/js/wordifier.js`, `assets/js/trie.js`)
 
@@ -214,6 +232,11 @@ mapping is mechanical (`number_to_words`→`numberToWords`,
 `search_multi_words`→`searchMultiWords`, `char_to_index`→`charToIndex`,
 …); `Wordifier` takes a pre-built `Trie` in its constructor
 (`new Wordifier(trie)`), and `wordsToNumber` is static.
+`rankedWordifications(number, options)` (`limit`/`minWordLength` in the
+options object) and `explainWordification(number)` (camelCase
+`matchedLength` key) mirror their Python counterparts. Python-only, with
+no JS mirror: `with_bundled_dictionary` (the JS constructor takes a
+pre-built `Trie`), `wordify_many`, and `algorithm.cli`.
 
 Error-type mapping (parity contract): Python `TypeError` (non-string)
 and `ValueError` (validation) both surface in JS as `WordifierError`
