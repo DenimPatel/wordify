@@ -101,12 +101,18 @@ async function fileScenario() {
   await ctx.__ready;
   await flush();
   check('file: no fetch attempt', fetchCalls.length === 0, JSON.stringify(fetchCalls));
-  for (const id of ['numberError', 'wordsError']) {
-    const el = getEl(id);
-    check('file: #' + id + ' visible with serve guidance',
-      el.classList.contains('visible') && isGuide(el.textContent),
-      'text=' + JSON.stringify(el.textContent) + ' classes=' + JSON.stringify([...el._cls]));
-  }
+  const numLoadErr = getEl('numberError');
+  check('file: #numberError visible with serve guidance',
+    numLoadErr.classList.contains('visible') && isGuide(numLoadErr.textContent),
+    'text=' + JSON.stringify(numLoadErr.textContent) + ' classes=' + JSON.stringify([...numLoadErr._cls]));
+  // #151: the Words panel is static (#138), so over file:// it shows no
+  // dictionary-load error and #wordsInput carries no aria-invalid.
+  const wordsLoadErr = getEl('wordsError');
+  check('file: #151 #wordsError has no dictionary-load error on load',
+    !wordsLoadErr.classList.contains('visible') && wordsLoadErr.textContent === '' &&
+    !isGuide(wordsLoadErr.textContent) &&
+    getEl('wordsInput').getAttribute('aria-invalid') !== 'true',
+    'text=' + JSON.stringify(wordsLoadErr.textContent) + ' classes=' + JSON.stringify([...wordsLoadErr._cls]));
   // Submit over file:// must keep the guidance, not the refresh advice.
   getEl('numberInput').value = '9878724665';
   const handler = getEl('numberForm').listeners['submit'][0];
@@ -114,9 +120,9 @@ async function fileScenario() {
   if (handler) await handler({ preventDefault() {} });
   const numErr = getEl('numberError');
   check('file: submit keeps serve guidance', isGuide(numErr.textContent), numErr.textContent);
-  // #138 criterion 4: Words->Number is static, so over file:// it
-  // converts locally (wordifier null) and clears the guidance from
-  // #wordsError, while the Number panel above keeps it (#78).
+  // #138 criterion 4 + #151: Words->Number is static, so over file://
+  // it converts locally (wordifier null); #wordsError never carried
+  // the serve guidance, while the Number panel above keeps it (#78).
   getEl('wordsInput').value = '55PIZZA';
   const wordsHandler = getEl('wordsForm').listeners['submit'][0];
   check('file: words submit handler registered', typeof wordsHandler === 'function', 'no submit listener');
@@ -124,7 +130,8 @@ async function fileScenario() {
   check('file: words 55PIZZA -> 5574992 without dictionary', getEl('wordsResult').innerHTML.includes('5574992'), getEl('wordsResult').innerHTML);
   const wordsErr = getEl('wordsError');
   check('file: wordsError cleared after words submit',
-    !wordsErr.classList.contains('visible') && wordsErr.textContent === '' && !isGuide(wordsErr.textContent),
+    !wordsErr.classList.contains('visible') && wordsErr.textContent === '' && !isGuide(wordsErr.textContent) &&
+    getEl('wordsInput').getAttribute('aria-invalid') !== 'true',
     'text=' + JSON.stringify(wordsErr.textContent));
   check('file: numberError still keeps serve guidance after words submit', isGuide(getEl('numberError').textContent), getEl('numberError').textContent);
 }
