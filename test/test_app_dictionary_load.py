@@ -10,6 +10,9 @@ console.error), while a valid payload keeps working
 #138: the static Words->Number conversion must not wait for (or bail
 on) the dictionary at all — failed/deferred fetch still converts
 55PIZZA -> 5574992, while the Number panel keeps the #77 gate.
+#151 (supersedes #77 for the Words panel only): #wordsError must carry
+no dictionary-load message (and #wordsInput no aria-invalid) at load;
+only the Number panel surfaces the load error.
 """
 
 import shutil
@@ -108,8 +111,10 @@ async function failureScenario(name, fetchImpl) {
   const wordsErr = getEl('wordsError');
   check(name + ': #numberError visible on load',
     numErr.classList.contains('visible') && /dictionary failed to load/i.test(numErr.textContent), errState(numErr));
-  check(name + ': #wordsError visible on load',
-    wordsErr.classList.contains('visible') && /dictionary failed to load/i.test(wordsErr.textContent), errState(wordsErr));
+  check(name + ': #151 #wordsError has no dictionary-load error on load',
+    !wordsErr.classList.contains('visible') && wordsErr.textContent === '' &&
+    !/dictionary failed to load/i.test(wordsErr.textContent) &&
+    getEl('wordsInput').getAttribute('aria-invalid') !== 'true', errState(wordsErr));
 }
 
 async function validScenario() {
@@ -157,6 +162,11 @@ async function failedFetchWordsScenario() {
   try { await ctx.__ready; } catch (e) { uncaught = e; }
   await flush();
   check('failed-fetch words: dictionaryReady does not reject', !uncaught, String(uncaught));
+  check('failed-fetch words: no dictionary-load error in #wordsError at load (#151)',
+    !getEl('wordsError').classList.contains('visible') && getEl('wordsError').textContent === '' &&
+    !/dictionary failed to load/i.test(getEl('wordsError').textContent) &&
+    getEl('wordsInput').getAttribute('aria-invalid') !== 'true',
+    errState(getEl('wordsError')));
   getEl('wordsInput').value = '55PIZZA';
   const wordsHandler = getEl('wordsForm').listeners['submit'][0];
   check('failed-fetch words: submit handler registered', typeof wordsHandler === 'function', 'no submit listener');

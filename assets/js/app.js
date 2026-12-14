@@ -118,10 +118,13 @@ function hideDictionaryRetry() {
   if (btn) btn.hidden = true;
 }
 function loadDictionary() {
+  // #151 (supersedes #77 for the Words panel only): dictionary-load
+  // errors surface on the Number panel only. Words->Number is static
+  // (#138) and needs no dictionary, so #wordsError must not carry a
+  // dictionary-load message (or aria-invalid) at load.
   if (isFileProtocol) {
     return Promise.resolve().then(() => {
       showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
-      showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
     });
   }
   return fetch('data/words.json')
@@ -157,7 +160,6 @@ function loadDictionary() {
     .catch(err => {
       console.error('Failed to load dictionary', err);
       showError(document.getElementById('numberError'), DICTIONARY_LOAD_ERROR);
-      showError(document.getElementById('wordsError'), DICTIONARY_LOAD_ERROR);
       showDictionaryRetry();
     });
 }
