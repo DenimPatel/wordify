@@ -67,6 +67,7 @@ in the same change, and say so explicitly.
 | `assets/css/style.css` | All demo styling (CSS custom properties in `:root`; no preprocessor) |
 | `index.html` | Demo page: hero, Number→Words and Words→Number panels, "How it works", Trie animation SVG |
 | `404.html` | Branded Pages 404. Inline styles only, root-relative `/wordify/` links (see §8) |
+| `sw.js` | Offline service worker (#171) at the repo root, so its default scope covers `/wordify/`; precaches the demo shell + `data/words.json` (see §11) |
 | `run_code.py` | Runnable example exercising all three operations; exact stdout is pinned by a test |
 | `test/` | pytest suite (Python tests + Node/vm harnesses for JS + HTML/CSS text assertions) |
 | `test-js/parity.mjs` | Standalone Node JS/Python parity runner (`node test-js/parity.mjs`) |
@@ -286,6 +287,7 @@ python3 -m venv .venv
 node --check assets/js/app.js                          # syntax-check EACH file separately (see trap below)
 node --check assets/js/trie.js
 node --check assets/js/wordifier.js
+node --check sw.js
 node test-js/parity.mjs                                # JS/Python parity fixtures
 
 python3 -m http.server --bind 127.0.0.1 8001           # demo at http://127.0.0.1:8001/
@@ -516,8 +518,19 @@ python3 -m http.server --bind 127.0.0.1 8001           # demo at http://127.0.0.
 - **Trie animation coupling:** `app.js` animation step tables reference
   SVG IDs in `index.html`; the text alternative (`#trieDescription`)
   enumerates the same search outcomes. Keep all three in sync.
-- **No service worker, no build, no `package.json`** anywhere in this
-  repo. Don't introduce build tooling assumptions into tests or docs.
+- **A service worker exists; no build, no `package.json`.** `sw.js` at
+  the repo root (#171) is registered from `assets/js/app.js` only on
+  non-`file://` loads (`!isFileProtocol` plus `'serviceWorker' in
+  navigator` — browsers expose that only in secure contexts, i.e.
+  HTTPS or localhost) and registration failure is non-fatal (the demo
+  works online-only). The relative `'sw.js'` argument resolves
+  against the page URL, so from the deployed `index.html` it registers
+  `/wordify/sw.js`; living at the repo root caps its default scope at
+  `/wordify/`, which covers the demo page. It precaches the shell and
+  `data/words.json`; with no build step to stamp versions,
+  `CACHE_VERSION` in `sw.js` must be bumped manually when precached
+  assets change incompatibly, and activation deletes every other
+  cache. Don't introduce build tooling assumptions into tests or docs.
 
 ---
 
