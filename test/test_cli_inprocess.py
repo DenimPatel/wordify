@@ -1,12 +1,20 @@
 """In-process CLI coverage (#130/#179): subprocess exit behaviour is
 pinned in test_cli.py / test_cli_batch.py; these calls cover
-algorithm/cli.py branches under the coverage gate."""
+algorithm/cli.py branches under the coverage gate. The __main__
+guard is the exception: it runs via ``python -m algorithm.cli`` in a
+subprocess (#218), as runpy in-process warns because this module
+imports algorithm.cli at top level."""
 import io
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from algorithm.cli import main
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_single_number_and_all(capsys):
@@ -125,12 +133,15 @@ def test_stdin_words_json(capsys, monkeypatch):
         {"input": "55PIZZA", "result": "5574992"}]
 
 
-def test_module_main_guard(capsys, monkeypatch):
-    import runpy
-    import sys
-
-    monkeypatch.setattr(sys, "argv", ["wordify", "9878724665"])
-    with pytest.raises(SystemExit) as excinfo:
-        runpy.run_module("algorithm.cli", run_name="__main__")
-    assert excinfo.value.code == 0
-    assert capsys.readouterr().out == "9878SCHOOL\n"
+def test_module_main_guard():
+    # #218: ``python -m algorithm.cli`` is the supported __main__
+    # entry point. The previous in-process runpy.run_module warned
+    # (RuntimeWarning) because algorithm.cli was already in
+    # sys.modules -- imported above for the main() tests.
+    result = subprocess.run(
+        [sys.executable, "-m", "algorithm.cli", "9878724665"],
+        capture_output=True, text=True, cwd=ROOT, timeout=120,
+    )
+    assert result.returncode == 0
+    assert result.stdout == "9878SCHOOL\n"
+    assert result.stderr == ""
