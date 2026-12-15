@@ -168,6 +168,17 @@ calls on one instance are safe in CPython provided the dictionary
 is not mutated (add/remove/replace/clear) from another thread
 meanwhile.
 
+Opt-in ranking and explanation (#180/#183):
+`wordifier.ranked_wordifications(number, limit=None, min_word_length=1)`
+deduplicates `all_wordifications()`, filters by matched-word length,
+stable-sorts longest-first (generation order breaks ties), and truncates
+to `limit`. `wordifier.explain_wordification(number)` returns `None` when
+no wordification exists, otherwise a dict (`input`, `cleaned`, `prefix`,
+`word`, `segments`, `suffix`, `matched_length`, `result`) describing the
+`number_to_words` winner. Both apply the same
+`TypeError`/`ValueError` validation as the core calls (ranking also
+validates `limit`/`min_word_length`).
+
 Examples (run from the repository root, no install needed):
 
 - `python examples/basic.py` — the three core operations
