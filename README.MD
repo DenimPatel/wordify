@@ -3,6 +3,8 @@
 # Wordify Phone Number
 #### Wordify is a Python package to wordify Phone numbers.
 
+**English** · [简体中文](README.zh.md) · [Español](README.es.md) · [Translation guide](TRANSLATING.md)
+
 **Live demo:** [denimpatel.github.io/wordify](https://denimpatel.github.io/wordify/)
 
 Main 3 functionalities are:
