@@ -9,7 +9,7 @@ Where documents disagree, the order of authority is:
 1. **The code** (behavior is what the code does — if a doc contradicts the
    code, the doc is wrong).
 2. **This file** (`AGENTS.md`) — architecture, invariants, conventions.
-3. **`README.MD`** — user-facing usage, runbook, and stated assumptions.
+3. **`README.md`** — user-facing usage, runbook, and stated assumptions.
    Keep it in sync when you change public behavior (see §12).
 4. **`improve.md`** — the orchestrator prompt for the autonomous
    improvement loop. It governs _process_ (issues, batches, PRs), not app
@@ -45,7 +45,7 @@ all_wordifications('9878724665') == ['98STRAIN65', '987TRAIN65', '9878SCHOOL']
 ```
 
 If a change alters any of these outputs, it is a behavior change: update
-`README.MD`, the demo hints in `index.html`, tests, and both ports (§5)
+`README.md`, the demo hints in `index.html`, tests, and both ports (§5)
 in the same change, and say so explicitly.
 
 ---
@@ -82,7 +82,7 @@ in the same change, and say so explicitly.
 | `.github/workflows/pages.yml` | Deploy: on push to `master`, uploads the repo root (`path: '.'`) to GitHub Pages. No build |
 | `AGENTS.md` | This file |
 | `improve.md` | Autonomous improver-loop orchestrator prompt (process only) |
-| `README.MD` | User-facing docs: setup/runbook, usage snippet, assumptions, contributing |
+| `README.md` | User-facing docs: setup/runbook, usage snippet, assumptions, contributing |
 
 **Where to change what:** core algorithm → `algorithm/` **and** `assets/js/`
 (both ports, always — §5). Demo behavior → `assets/js/app.js` + `index.html`.
@@ -523,8 +523,8 @@ python3 -m http.server --bind 127.0.0.1 8001           # demo at http://127.0.0.
   now): the name appears in `utils/utils.py`, `pyproject.toml`,
   `MANIFEST.in`, and tests. Renaming it is a breaking packaging change
   requiring all of those plus a migration note — never a casual rename.
-- **`README.MD` (uppercase extension)** is referenced verbatim by
-  `pyproject.toml` (`readme = { file = "README.MD", … }`). Renaming it
+- **`README.md` (lowercase extension)** is referenced verbatim by
+  `pyproject.toml` (`readme = { file = "README.md", … }`). Renaming it
   requires updating `pyproject.toml` in the same change.
 - **Tie-breaking:** `number_to_words` uses `>=`, so equal-length later
   candidates win. Changing this alters canonical outputs — treat as a
@@ -567,7 +567,7 @@ python3 -m http.server --bind 127.0.0.1 8001           # demo at http://127.0.0.
 - Bug fix protocol: add/extend a test that reproduces the bug and fails,
   then fix. Verify the new test fails without the fix (revert the source
   only) and passes with it.
-- Keep `README.MD` honest: changed limits, defaults, outputs, or setup
+- Keep `README.md` honest: changed limits, defaults, outputs, or setup
   steps must be reflected in the runbook, the usage snippet, and the
   "Assumptions" section (and demo hint copy) in the same change. Don't
   record test counts or coverage percentages in docs — they change;
@@ -583,13 +583,13 @@ python3 -m http.server --bind 127.0.0.1 8001           # demo at http://127.0.0.
 | File | Audience / role |
 |---|---|
 | `AGENTS.md` (this file) | Agents + contributors: architecture, invariants, conventions, traps. Authoritative for how to work in the repo |
-| `README.MD` | Users: what Wordify does, how to install/run/use it, stated assumptions and limits |
+| `README.md` | Users: what Wordify does, how to install/run/use it, stated assumptions and limits |
 | `improve.md` | The autonomous improver loop's orchestrator prompt: GitHub-issue state, batch/PR/deploy process. Process only — defers to this file on code facts |
 | `LICENSE` | MIT terms |
 | `.github/workflows/*.yml` | CI gates and Pages deployment (§9) |
 
 Mention `AGENTS.md` wherever a reader is being told how to contribute or
-automate work in this repo (e.g. `README.MD` "Contributing", and
+automate work in this repo (e.g. `README.md` "Contributing", and
 `improve.md`'s conventions rule) — and keep those mentions accurate when
 this file moves or changes scope.
 

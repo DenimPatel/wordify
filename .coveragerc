@@ -2,7 +2,7 @@
 # Gate: 95% line+branch over algorithm/ + utils/ only (fail_under
 # below). test/ and run_code.py are out of scope (not in source).
 # No baseline percentage is recorded here: it changes as code and
-# tests evolve — run the gate command in README.MD / CI instead.
+# tests evolve — run the gate command in README.md / CI instead.
 [run]
 source =
     algorithm
