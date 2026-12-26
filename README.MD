@@ -197,6 +197,8 @@ Examples (run from the repository root, no install needed):
 - Wordify only converts numbers and words; it does not reserve, register, or check availability of phone numbers, trademarks, domains, or handles. Check availability and rights with your carrier/provider and qualified advisors before use — the demo checklist is general information, not legal advice.
 
 ## Contributing
+
+Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before taking part. To report a security vulnerability privately, see [SECURITY.md](SECURITY.md).
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
 Please make sure to update tests as appropriate.
