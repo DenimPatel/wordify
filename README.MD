@@ -5,6 +5,16 @@
 
 **Live demo:** [denimpatel.github.io/wordify](https://denimpatel.github.io/wordify/)
 
+## Why Wordify?
+
+Wordify is for people who already have a number and want to know what memorable words it can spell. It works both ways: turn a number into words, turn words back into a number, or list every wordification for a number. It is a Python package you can run yourself, with a live demo, rather than a service that sells or assigns you a new vanity number.
+
+|  | Wordify | Vanity-number services |
+| --- | --- | --- |
+| Starting point | A number you already have | Choosing or buying a new number |
+| Result | Words hidden in that number | A number built around a chosen word |
+| Use | Python package and live demo | A paid service or number provider |
+
 Main 3 functionalities are:
 
 - Wordifier().number_to_words(number)
