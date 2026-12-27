@@ -5,7 +5,7 @@
 
 **Live demo:** [denimpatel.github.io/wordify](https://denimpatel.github.io/wordify/)
 
-Main 3 functionalities are:
+The package provides three main functions:
 
 - Wordifier().number_to_words(number)
 
